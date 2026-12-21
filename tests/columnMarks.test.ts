@@ -15,7 +15,7 @@ import { createColumnMarker } from '../src/ui/columnMarks';
 import { createThreatSign, deepInk } from '../src/ui/threatSign';
 import { KIND, TEXELS, markLayer } from '../src/render/marks/markLayer';
 import { isOnGround } from '../src/render/marks/markLayout';
-import { runFor } from './support/battle';
+import { runFor, measure } from './support/battle';
 import { markRecorder } from './support/markRecorder';
 import { AIM_BLACK_INK, MAP_MPP } from '../src/render/marks/projector';
 
@@ -34,11 +34,11 @@ const camera = () => { const c = new THREE.PerspectiveCamera(35, 1280 / 720, 2, 
 
 describe('the columns', () => {
   it('places each vehicle at T by the rules, head first, stopping at its road\'s end', () => {
-    const s = battle(), [col] = columnsOf(s, B, 10);
+    const s = battle(), [col] = columnsOf(s, B, 10, measure(s, B));
     expect(col!.vehicles.length).toBe(s.vehicles.filter(v => v.along >= 0).length);
     expect(col!.vehicles[0]!.along).toBeGreaterThan(col!.vehicles[1]!.along);
     expect(col!.vehicles[0]!.thenAlong - col!.vehicles[0]!.along).toBeCloseTo(10 * B.column.speed, 0);
-    const far = columnsOf(s, B, 10000)[0]!;
+    const far = columnsOf(s, B, 10000, measure(s, B))[0]!;
     expect(far.vehicles[0]!.isAtEnd).toBe(true);
     expect(far.vehicles[0]!.thenAlong).toBeCloseTo(route.length, 3);
   });
@@ -75,7 +75,7 @@ describe('the marks a frame adds', () => {
   const kindsOf = (layer: ReturnType<typeof markLayer>, n: number) => Array.from({ length: n }, (_, k) => (layer.gpu.shapes.image.data as Float32Array)[k * TEXELS * 4]);
 
   it('off the draw: three chevrons at the column\'s head, no strip, no ghost', () => {
-    const s = battle(), layer = markLayer({ x0: 0, y0: -3200, size: 6400 }), cols = columnsOf(s, B, 10);
+    const s = battle(), layer = markLayer({ x0: 0, y0: -3200, size: 6400 }), cols = columnsOf(s, B, 10, measure(s, B));
     layer.begin();
     createColumnMarker().draw(layer, view, cols, null, inks, 0);
     layer.end(camera(), 1280, 720);
@@ -84,7 +84,7 @@ describe('the marks a frame adds', () => {
   });
 
   it('drawing over the column: a black circle at each ghost, a dashed line from each vehicle, no count on its head', () => {
-    const s = battle(), r = markRecorder(), cols = columnsOf(s, B, 10), head = cols[0]!.vehicles[0]!.then;
+    const s = battle(), r = markRecorder(), cols = columnsOf(s, B, 10, measure(s, B)), head = cols[0]!.vehicles[0]!.then;
     const aim = { inside: (p: { x: number; y: number }) => Math.hypot(p.x - head.x, p.y - head.y) < 30, centre: head, length: 200, inS: 10 }, marker = createColumnMarker();
     marker.draw(r.layer, view, cols, aim, inks, 0);
     r.layer.begin(); marker.draw(r.layer, view, cols, aim, inks, 1000);
@@ -97,7 +97,7 @@ describe('the marks a frame adds', () => {
   });
 
   it("each circle where dead reckoning puts its vehicle, as wide as a ghost; its line from the vehicle to the circle's edge", () => {
-    const s = battle(), r = markRecorder(), cols = columnsOf(s, B, 10), head = cols[0]!.vehicles[0]!.then;
+    const s = battle(), r = markRecorder(), cols = columnsOf(s, B, 10, measure(s, B)), head = cols[0]!.vehicles[0]!.then;
     const aim = { inside: (p: { x: number; y: number }) => Math.hypot(p.x - head.x, p.y - head.y) < 30, centre: head, length: 200, inS: 10 }, marker = createColumnMarker();
     // (Out, then come under the call, then its pop over: the frame at 1000 ms has each at its own size.)
     for (const now of [0, 500, 1000]) { r.layer.begin(); marker.draw(r.layer, view, cols, aim, inks, now); }
@@ -144,7 +144,7 @@ describe('the marks a frame adds', () => {
     expect(isOnGround({ x0: 0, y0: 0, size: 100 }, { x: 50, y: 50 }, 10)).toBe(true);
     expect(isOnGround({ x0: 0, y0: 0, size: 100 }, { x: 95, y: 50 }, 10)).toBe(false);
     expect(isOnGround({ x0: 0, y0: 0, size: 100 }, { x: -1, y: 50 })).toBe(false);
-    const s = battle(), cols = columnsOf(s, B, 10), head = cols[0]!.vehicles[0]!.then;
+    const s = battle(), cols = columnsOf(s, B, 10, measure(s, B)), head = cols[0]!.vehicles[0]!.then;
     const aim = { inside: (p: { x: number; y: number }) => Math.hypot(p.x - head.x, p.y - head.y) < 30, centre: head, length: 200, inS: 10 }, marker = createColumnMarker();
     // (A ground box far from the road: none of the column on it.)
     const layer = markLayer({ x0: -9000, y0: -9000, size: 1000 });

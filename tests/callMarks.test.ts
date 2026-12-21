@@ -17,7 +17,7 @@ import { listenOrders, type OrderContext } from '../src/ui/order';
 import { KIND, TEXELS, markLayer } from '../src/render/marks/markLayer';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
 import { markRecorder, settled } from './support/markRecorder';
-import { runFor, straightRoute } from './support/battle';
+import { runFor, straightRoute, measure } from './support/battle';
 
 const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
 /** A straight road west, the column on it. */
@@ -50,7 +50,7 @@ describe('the call drawn over a column lying along it', () => {
   it('lays the whole lane first and every ghost over it, nothing over them on the screen', () => {
     const s = newBattle([route], B, 1);
     runFor(s, B, B.column.firstAt + 30);
-    const cols = columnsOf(s, B, weapon.toImpact), col = cols[0]!, head = col.at(col.vehicles[0]!.thenAlong), tail = col.at(col.vehicles[col.vehicles.length - 1]!.thenAlong);
+    const cols = columnsOf(s, B, weapon.toImpact, measure(s, B)), col = cols[0]!, head = col.at(col.vehicles[0]!.thenAlong), tail = col.at(col.vehicles[col.vehicles.length - 1]!.thenAlong);
     const { on, orders } = rig(), px = (p: { x: number; y: number }) => view.project({ ...p, z: 0 });
     // The call drawn along the road from past the column's head at T back over its tail.
     on.pointerdown!(ev({ button: 0, buttons: 1, clientX: px(head).x - 40, clientY: px(head).y }));

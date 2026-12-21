@@ -36,10 +36,12 @@ export function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean,
  * (src/rules/cover.ts); a nest stands in a building, never under trees. */
 export const isPickable = (s: Battle, v: Vehicle): boolean => !s.cfg.column.cover || !!v.at || !isCovered(s.routes[v.route]!, v.along);
 
-/** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
+/** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out.
+ * One turned back (src/rules/frontCallOff.ts) drives down its road from wherever it is, its road's end too, at the
+ * speed alongAfter mirrors from the way up; 0 once it has left by its road's start. */
 export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => {
   const r = s.routes[v.route]!;
-  if (v.hp <= 0 || v.isHalted || v.at || v.along < 0 || v.along >= r.length) return 0;
+  if (v.hp <= 0 || v.isHalted || v.at || v.along < 0 || (v.isTurned ? v.along <= 0 : v.along >= r.length)) return 0;
   return driveSpeed(b, v) * (isAfloat(r, v.along) ? shareOf(b) : 1) * (b.column.climb && r.zs ? climbShareAt(r, v.along, b.column.climb) : 1) * (r.slow && v.along >= r.slow.from && v.along < r.slow.to ? r.slow.share : 1);
 };
 

@@ -2,8 +2,8 @@
  * The aim's preview (in the strike video game; the owner, 2026-12-15, after mission 1 fell to 24 fps while he aimed
  * the B-52): what a call drawn now would cost its aircraft and our own units, worked out by dead reckoning, the way
  * the prediction marks place the enemy (src/game/velocities.ts, PR #702). Each unit's place at a time to come is its
- * place now plus its velocity times the time (a road vehicle along its road's heading at the rules' speed, a unit off
- * the roads at its measured velocity); the pass is flown against those places, and the call's hits land on them.
+ * place now plus its velocity times the time (its velocity measured from its own movement, on a road or off it; no
+ * road's heading in it: the owner, 2026-12-21); the pass is flown against those places, and the call's hits land on them.
  *
  * Before, the preview ran the rules on copies of the battle to the pass's end: every step of the whole front (the
  * arrivals choosing their stretches, the lines' fights), some 2,000 steps for a B-52's pass and twice up to 6,000 for
@@ -21,15 +21,14 @@ import { flightAt, flightHeight, reaches, type Flight } from '../rules/air';
 import { STEP } from '../rules/clock';
 import { lossSplit, nearLine, FRIENDLY_REACH_M, type HotStretch, type PassForecast } from '../rules/forecast';
 import { isActive, unitPlace, type FriendlyHit } from '../rules/ground';
+import { isLeft } from '../rules/frontCallOff';
 import { orderStrike } from '../rules/order';
-import { placeAlong } from '../rules/road';
 import type { XY } from '../rules/pattern';
 import { isReady } from '../rules/refusal';
 import type { AssetSpec, Balance, WeaponSpec } from '../rules/spec';
 import { cloneBattle, type Battle } from '../rules/state';
 import { gunShareOf, missileShare, weaponOfAsset } from '../rules/step';
 import { driveSpeed, typeOf } from '../rules/vehicles';
-import { roadVelocity } from './columns';
 import { predictedOf } from './velocities';
 
 /** An anti-aircraft vehicle's weapon (its type's `aa`). */
@@ -54,7 +53,7 @@ const ahead = (p: XY, v: XY, dt: number): XY => ({ x: p.x + v.x * dt, y: p.y + v
 
 /** The hits the orders of battle `c` would bring (its strikes' impacts, its missiles' bursts on their targets), each
  * where it lands (a missile's target where dead reckoning has it then), from `now`. */
-function hitsOf(c: Battle, b: Balance, measured: Measured): Hit[] {
+function hitsOf(c: Battle, measured: Measured): Hit[] {
   const hits: Hit[] = [];
   for (const k of c.strikes) {
     const w = weaponOfAsset(c, k.asset);
@@ -64,8 +63,8 @@ function hitsOf(c: Battle, b: Balance, measured: Measured): Hit[] {
     const w = weaponOfAsset(c, m.asset), g = w.guided!, v = c.vehicles.find(q => q.id === m.target);
     if (!v || v.hp <= 0) continue;
     // (In the air: its way left to its target's place now; else its launch and its stand-off flown.)
-    const to = m.at && predictedOf(c, b, v, measured, 0), t = m.at && to ? c.time + Math.hypot(to.x - m.at.x, to.y - m.at.y, m.at.z) / g.speed : m.launchAt + g.standOff / g.speed;
-    hits.push({ t, at: predictedOf(c, b, v, measured, t - c.time), radius: w.radius, damage: w.damage * missileShare(c, g, v), target: v.id });
+    const to = m.at && predictedOf(c, v, measured, 0), t = m.at && to ? c.time + Math.hypot(to.x - m.at.x, to.y - m.at.y, m.at.z) / g.speed : m.launchAt + g.standOff / g.speed;
+    hits.push({ t, at: predictedOf(c, v, measured, t - c.time), radius: w.radius, damage: w.damage * missileShare(c, g, v), target: v.id });
   }
   return hits;
 }
@@ -89,10 +88,13 @@ function gunnersOf(c: Battle, b: Balance, measured: Measured, hits: readonly Hit
   const out: Gunner[] = [];
   for (const v of c.vehicles) {
     const aa = typeOf(b, v).aa;
-    if (!aa || v.hp <= 0) continue;
+    // (One turned back and gone by its road's start, src/rules/frontCallOff.ts isLeft, never comes on again.)
+    if (!aa || v.hp <= 0 || isLeft(v)) continue;
     // (One still off the map comes on at its road's start when its drive there is done, then as any on its road.)
-    const isOff = v.along < 0 && !v.at, p = predictedOf(c, b, v, measured, 0), q = predictedOf(c, b, v, measured, 1);
-    const vel = isOff ? roadVelocity(placeAlong(c.routes[v.route]!, 0), driveSpeed(b, v)) : { x: q.x - p.x, y: q.y - p.y };
+    // (Reckoned from its measured velocity, src/game/velocities.ts; one not yet on the map, none of its movement seen,
+    // stands at its road's start.)
+    const isOff = v.along < 0 && !v.at, p = predictedOf(c, v, measured, 0), q = predictedOf(c, v, measured, 1);
+    const vel = { x: q.x - p.x, y: q.y - p.y };
     const inAt = c.time + (isOff ? -v.along / Math.max(1e-6, driveSpeed(b, v)) : 0);
     out.push({ id: v.id, x: p.x, y: p.y, vx: vel.x, vy: vel.y, aa, inAt, reloadAt: v.reloadAt, outAt: outAt(hits, v.id, v.hp, p, vel, inAt, b.column.body) });
   }
@@ -104,7 +106,7 @@ function gunnersOf(c: Battle, b: Balance, measured: Measured, hits: readonly Hit
  * nearest flight it reaches (as the rules' fireAa), until the flight ends or is shot down. Every flight in the air is
  * flown (they share the guns); the forecasts are of `flights`. */
 function flyAll(c: Battle, b: Balance, flights: readonly Flight[], measured: Measured): Flown[] {
-  const now = c.time, all = c.flights, hp = new Map(all.map(f => [f.id, c.airHp[f.asset] ?? 0])), gunners = gunnersOf(c, b, measured, hitsOf(c, b, measured));
+  const now = c.time, all = c.flights, hp = new Map(all.map(f => [f.id, c.airHp[f.asset] ?? 0])), gunners = gunnersOf(c, b, measured, hitsOf(c, measured));
   const fromGuns = new Map(all.map(f => [f.id, 0])), downAt = new Map(all.map(f => [f.id, Infinity]));
   const hot = new Map(flights.map(f => [f.id, [] as HotStretch[]])), open = new Map<string, { from: number; to: number; by: Map<string, XY> }>();
   const close = (id: string) => { const o = open.get(id); if (o) hot.get(id)!.push({ from: o.from, to: o.to, by: [...o.by].map(([v, at]) => ({ id: v, at })) }); open.delete(id); };
@@ -183,7 +185,7 @@ export function previewFriendly(s: Battle, b: Balance, a: AssetSpec, w: WeaponSp
   const own = { ...c, strikes: c.strikes.slice(strikes), missiles: c.missiles.slice(missiles).filter(m => m.launchAt < downAt) };
   // (A strike of an aircraft shot down before its release drops nothing.)
   if (f && downAt <= f.releaseAt) own.strikes = [];
-  const hits = hitsOf(own, b, measured), now = s.time, body = b.column.body;
+  const hits = hitsOf(own, measured), now = s.time, body = b.column.body;
   const lossOf = (hp: number, p: XY, v: XY): number => {
     let loss = 0;
     for (const h of hits) { const at = ahead(p, v, h.t - now); if (Math.max(0, Math.hypot(at.x - h.at.x, at.y - h.at.y) - body) < h.radius) loss += h.damage; }
