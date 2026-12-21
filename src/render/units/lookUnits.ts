@@ -1,7 +1,7 @@
 /**
  * The game's vehicles on the look (lookView.ts): each UnitPose drawn with the model of its type (packed/vehicles:
  * the T-72, the ZSU-23-4, the SA-9, the PT-76 and the BTR-60PB; MODELS below, from modelIds.ts), at the rules' drawn size (the body's length, balance.json
- * column.body), draped on the patch's drawn ground and tilted to its slope; its turret turned and its gun, guns or
+ * column.body), laid on the patch's drawn ground and tilted to its slope along and across (hullOnGround.ts); its turret turned and its gun, guns or
  * launcher raised as the pose says, the ZSU's radar dish turning on its own; a knocked-out vehicle dark and burnt. The
  * rules' x and y are kept (what is hit is what is drawn); only its height and tilt come from the drawn ground (a few
  * decimetres at most along the routes).
@@ -28,7 +28,12 @@ import { linkLength, scrolledUv, createTrackRuns } from './trackScroll';
 import { uploadUsed } from '../uploadUsed';
 import type { HeightFn, MetresPerPx } from '../types';
 import { NOT_VEHICLES, VEHICLE_MODEL_OF } from './modelIds';
+import { easeSlope, hullMatrix, slopeUnder, type HullSlope } from './hullOnGround';
 
+/** The share of a vehicle's drawn length its tracks rest on the ground along (the hull's ends overhang them). */
+const CONTACT_LENGTH = 0.8;
+/** Frames a vehicle's held tilt is kept after it was last drawn. */
+const STALE_FRAMES = 120;
 /** The most vehicles of one type drawn at once. */
 const MAX_UNITS = 400;
 /** A vehicle's drawn length per metre of body radius (the stand-in's box, src/render/standin/units.ts). */
@@ -201,21 +206,26 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const shared = meshesOf([...models.values()], scene), matrices = shared.matrices;
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
-  const runs = createTrackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4();
-  const q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), c = new THREE.Color();
-  /** `u`'s base matrix, draped on the drawn ground: its height the drawn ground's under its middle; its pitch and roll
-   * from the ground under its ends and sides (the drawn length and width). Forward is −Z (north at heading 0); the
-   * heading turns it clockwise from north. */
-  const drape = (u: UnitPose, len: number, scale: number) => {
-    const fx = Math.sin(u.heading), fy = Math.cos(u.heading), half = len / 2, side = (len * 0.52) / 2;
-    const zf = surfaceAt(u.x + fx * half, u.y + fy * half), zb = surfaceAt(u.x - fx * half, u.y - fy * half);
-    const zr = surfaceAt(u.x + fy * side, u.y - fx * side), zl = surfaceAt(u.x - fy * side, u.y + fx * side);
-    const pitch = Math.atan2(zf - zb, len), roll = Math.atan2(zl - zr, 2 * side);
-    return base.compose(p.set(u.x, (zf + zb + zr + zl) / 4, -u.y), q.setFromEuler(e.set(pitch, -u.heading, roll)), s.setScalar(scale));
+  const runs = createTrackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4(), c = new THREE.Color();
+  /** Each vehicle's held tilt (hullOnGround.ts easeSlope), by id, with the clock time it was last laid at and the frame
+   * it was last seen in (a vehicle gone for STALE_FRAMES is forgotten). */
+  const held = new Map<string, HullSlope & { time: number; frame: number }>(), target: HullSlope = { height: 0, forward: 0, right: 0 };
+  let frame = 0;
+  /** `u`'s base matrix, laid on the drawn ground (hullOnGround.ts): the plane under its tracks' ends (its model's gauge
+   * apart, `len` long) its frame, the tilt eased over the clock's `time` (none: as it is now, not eased). */
+  const drape = (u: UnitPose, model: Model, len: number, scale: number, time?: number) => {
+    slopeUnder(surfaceAt, u.x, u.y, u.heading, len * CONTACT_LENGTH, 2 * model.gauge * scale, target);
+    let h = held.get(u.id);
+    if (time === undefined) { if (h) { target.forward = h.forward; target.right = h.right; } return hullMatrix(base, u.x, u.y, u.heading, target, scale); }
+    if (!h) held.set(u.id, (h = { ...target, time, frame }));
+    easeSlope(h, target, time - h.time);
+    h.time = time;
+    h.frame = frame;
+    return hullMatrix(base, u.x, u.y, u.heading, h, scale);
   };
   /** Lays `u` as vehicle `k` of `level` (of `model`) at `time`. */
   const lay = (model: Model, level: Level, k: number, u: UnitPose, len: number, scale: number, strength: number, time: number) => {
-    drape(u, len, scale);
+    drape(u, model, len, scale, time);
     c.copy(u.health <= 0 ? BURNT : WORN).lerp(WHOLE, u.health <= 0 ? 0 : Math.max(0, Math.min(1, u.health)));
     if (u.isCovered) c.multiplyScalar(COVERED.tone);
     // Each node after its parent: its rest under the parent, then its own motion (a wreck's turret and gun its own: WRECK).
@@ -254,13 +264,14 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
       const model = modelFor(u.type);
       if (!model.panel) return null;
       const len = LENGTH_PER_BODY * u.body, scale = len / model.real;
-      deck.copy(model.panel).applyMatrix4(drape(u, len, scale));
+      deck.copy(model.panel).applyMatrix4(drape(u, model, len, scale));
       return { x: deck.x, y: -deck.z, z: deck.y };
     },
     update(units, metresPerPx, time = 0, raised = () => false, recoil = () => 0) {
       isRaised = raised;
       recoilOf = recoil;
       for (const m of models.values()) for (const level of m.levels) level.n = 0;
+      frame++;
       for (let k = 0; k < units.length; k++) {
         const u = units[k]!;
         if (NOT_VEHICLES.has(u.type)) continue;
@@ -269,6 +280,8 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
         // The highlight: none on a wreck; else its kind's colour, as strong as it is small on the screen.
         lay(model, level, level.n++, u, len, len / model.real, u.health <= 0 ? 0 : highlightAt(px), time);
       }
+      // (The tilts of vehicles no longer drawn forgotten, now and then.)
+      if (frame % STALE_FRAMES === 0) for (const [id, h] of held) if (frame - h.frame > STALE_FRAMES) held.delete(id);
       matrices.clearUpdateRanges();
       for (const m of models.values()) for (const level of m.levels) {
         uploadUsed(level.hi, level.n);
