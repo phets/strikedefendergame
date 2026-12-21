@@ -1,18 +1,18 @@
 /**
  * The enemy units' velocities as the position prediction reads them (in the strike video game; the owner, 2026-12-14:
- * "predictions should be dead-reckoning based"): a unit on its road moves at the rules' speed along the road's heading
- * where it is (src/game/columns.ts roadVelocity); a unit off the roads (a front's tank, bounding, backing or holding)
- * at the velocity measured from its own movement over the last VELOCITY_WINDOW_S s of battle time. A display aid only:
+ * "predictions should be dead-reckoning based"; 2026-12-21: "the heading of the road should have nothing to do with
+ * dead-reckoning"): every unit on the map, on a road or off it, at the velocity measured from its own movement over the
+ * last VELOCITY_WINDOW_S s of battle time. No road in it: a column turned back down its road (src/rules/frontCallOff.ts)
+ * is reckoned the way it is seen to drive. A display aid only:
  * the marks' memory, never the rules' (src/rules stays as it was; the rules hit where their own forecast says).
  *
  * @module
  */
-import { speedOf, vehiclePlace } from '../rules/vehicles';
-import { placeAlong } from '../rules/road';
-import type { Balance } from '../rules/spec';
+import { vehiclePlace } from '../rules/vehicles';
+import { isLeft } from '../rules/frontCallOff';
 import type { Battle, Vehicle } from '../rules/state';
 import type { XY } from '../rules/pattern';
-import { deadReckoned, roadVelocity } from './columns';
+import { deadReckoned } from './columns';
 
 /** How much battle time a measured velocity spans, s: long enough to smooth a step's jitter, short enough that a tank
  * that stops shows it within half a second. */
@@ -24,7 +24,7 @@ const STILL: XY = { x: 0, y: 0 };
 /** Where each unit was at the start of its window (m, s of battle time), and its velocity last measured (m/s). */
 interface Track { x: number; y: number; t: number; v: XY }
 
-/** The measured velocities of battle `s`'s units off the roads (and of our tanks at a front), kept from frame to frame. */
+/** The measured velocities of battle `s`'s units on the map (and of our tanks at a front), kept from frame to frame. */
 export function createVelocities() {
   const tracks = new Map<string, Track>();
   let seen: Battle | null = null;
@@ -33,7 +33,8 @@ export function createVelocities() {
     see(s: Battle): void {
       if (s !== seen) { tracks.clear(); seen = s; }
       for (const v of s.vehicles) {
-        if (v.hp <= 0 || !v.at) { tracks.delete(v.id); continue; }
+        // (Not on the map: not yet on its road, or gone back off it, src/rules/frontCallOff.ts isLeft.)
+        if (v.hp <= 0 || (!v.at && (v.along < 0 || isLeft(v)))) { tracks.delete(v.id); continue; }
         const p = vehiclePlace(s, v), k = tracks.get(v.id);
         if (!k || s.time < k.t) { tracks.set(v.id, { x: p.x, y: p.y, t: s.time, v: k?.v ?? STILL }); continue; }
         const dt = s.time - k.t;
@@ -48,16 +49,14 @@ export function createVelocities() {
         if (dt >= VELOCITY_WINDOW_S) tracks.set(t.id, { x: t.x, y: t.y, t: s.time, v: { x: (t.x - k.x) / dt, y: (t.y - k.y) / dt } });
       }
     },
-    /** Unit `id`'s measured velocity, m/s (none yet measured, or not off the roads: still). */
+    /** Unit `id`'s measured velocity, m/s (none yet measured, or not on the map: still). */
     of: (id: string): XY => tracks.get(id)?.v ?? STILL,
   };
 }
 
-/** Where vehicle `v` of battle `s` would be in `inS` s by dead reckoning: on its road at the rules' speed along the
- * road's heading where it is, a straight line; off the roads at its measured velocity (`measured`). */
-export function predictedOf(s: Battle, b: Balance, v: Vehicle, measured: (id: string) => XY, inS: number): XY {
-  if (v.at) return deadReckoned(vehiclePlace(s, v), measured(v.id), inS);
-  // (Facing back down its road once turned back: src/rules/frontCallOff.ts.)
-  const now = v.isTurned ? vehiclePlace(s, v) : placeAlong(s.routes[v.route]!, Math.max(0, v.along));
-  return deadReckoned(now, roadVelocity(now, speedOf(s, b, v)), inS);
+/** Where vehicle `v` of battle `s` would be in `inS` s by dead reckoning: on at its measured velocity (`measured`) in a
+ * straight line from where it is, the way it moves (one not yet on the map, from its road's start, standing: none of
+ * its movement seen yet). */
+export function predictedOf(s: Battle, v: Vehicle, measured: (id: string) => XY, inS: number): XY {
+  return deadReckoned(vehiclePlace(s, !v.at && v.along < 0 ? { ...v, along: 0 } : v), measured(v.id), inS);
 }

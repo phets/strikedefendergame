@@ -169,14 +169,14 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // (A gun's call, a missile's: each bullseye's steel plate, lit by where the rules say the hit would land on its
       // vehicle, src/rules/armour.ts; a bomb's or a shell's: none.)
       // (AIM PREDICTION off on the ESC menu's OPTIONS: no strips or ghosts where the columns will be; no rule changes.)
-      const ahead = columnsOf(battle, table, aim?.inS ?? columns.inS());
+      const ahead = columnsOf(battle, table, aim?.inS ?? columns.inS(), velocities.of);
       columns.draw(view.marks, context, ahead, aim && !picks && isAimPredicted() ? { ...columnAimOf(aim), sides: strafeSidesOf(aim, ahead, battle, weapon()) } : null, inks, now);
       // (Any other weapon in hand, the pointer over the map: each enemy vehicle in a front's line whose circle is in or
       // near the call's impact zone (the owner's rule: src/ui/columnMarks.ts isBullseyeShown) gets its prediction, the
       // circle where dead reckoning puts it at the impact (its velocity measured from its movement: src/game/velocities.ts),
       // on it while it holds still or with AIM PREDICTION off; its plate lit where the call would hit it.)
       if (aim && !picks) {
-        const px = bullseyePx(innerHeight), inS = isAimPredicted() ? aim.inS : 0, predicted = (v: Vehicle) => predictedOf(battle, table, v, velocities.of, inS);
+        const px = bullseyePx(innerHeight), inS = isAimPredicted() ? aim.inS : 0, predicted = (v: Vehicle) => predictedOf(battle, v, velocities.of, inS);
         const line = lineUnitsNear(aim, battle, table, weapon(), (ca, p) => isBullseyeShown(ca, p, px, view.metresPerPx({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) })), predicted);
         mountPickMarks(view.marks, context, line.units, inks, line.sides);
       }
