@@ -230,6 +230,8 @@ function checkWeapon(out: Problems, path: string, v: unknown): void {
   const p = checkObject(out, `${path}.pattern`, w.pattern);
   if (p && checkString(out, `${path}.pattern.shape`, p.shape, Object.keys(PATTERN_SIZES))) {
     for (const k of PATTERN_SIZES[p.shape as Pattern['shape']]) checkNumber(out, `${path}.pattern.${k}`, p[k], 0);
+    // (A strafe's rockets, of its count: src/rules/pattern.ts rocketsOf.)
+    if (p.shape === 'strafe') checkNumber(out, `${path}.pattern.rockets`, p.rockets, 0, typeof p.count === 'number' ? p.count : Infinity, true);
   }
   const g = checkObject(out, `${path}.guided`, w.guided, true);
   if (g) {

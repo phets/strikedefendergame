@@ -22,8 +22,8 @@ export type Pattern =
   | { shape: 'point' }
   /** `count` rounds over a circle of `radius` round the press. */
   | { shape: 'salvo'; count: number; radius: number }
-  /** `count` hits along the line, `length` long and `width` wide. */
-  | { shape: 'strafe'; count: number; length: number; width: number }
+  /** `count` hits along the line, `length` long and `width` wide; `rockets` of them rockets (rocketsOf). */
+  | { shape: 'strafe'; count: number; length: number; width: number; rockets?: number }
   /** `count` rounds over a pillbox (a rectangle with round ends) `length` m long from the press along the drag and
    * `width` m wide: the HEAVY's barrage (its tree's path B, the owner, 2026-11-30). */
   | { shape: 'barrage'; count: number; length: number; width: number };
@@ -73,13 +73,28 @@ function inPillbox(at: XY, heading: number, length: number, width: number, rng: 
   }
 }
 
+/** How many of pattern `p`'s hits are rockets, fired with the gun (the HOG's ROCKETS, its tree's path A; the owner,
+ * 2026-11-30: "rockets with the guns: footprint 12 > 24 m wide"): a strafe's last `rockets` hits (aimsOf), 0 for
+ * every other shape. */
+export const rocketsOf = (p: Pattern): number => (p.shape === 'strafe' ? Math.min(p.count, p.rockets ?? 0) : 0);
+
+/** A strafe's hits laid `l`: `count` along its line, `width` wide. With rockets (rocketsOf), the gun's first, on the
+ * inner half of the width, then the rockets', evenly along the line on its outer half, alternating sides. */
+function strafeAims(p: Extract<Pattern, { shape: 'strafe' }>, l: Laid, rng: Rng): XY[] {
+  const n = rocketsOf(p), guns = p.count - n, even = (k: number, m: number) => (m > 1 ? (k / (m - 1)) * l.length : 0);
+  const gunWidth = n ? p.width / 2 : p.width;
+  const gun = Array.from({ length: guns }, (_, k) => offset(l.start, l.heading, even(k, guns), (rng.next() - 0.5) * gunWidth));
+  const rockets = Array.from({ length: n }, (_, k) => offset(l.start, l.heading, ((k + 0.5) / n) * l.length, (k % 2 ? -1 : 1) * (p.width / 4) * (1 + rng.next())));
+  return [...gun, ...rockets];
+}
+
 /** Where each hit is aimed, before the weapon's scatter, for a pattern laid `l`. The cluster's, the salvo's and the
  * barrage's spread is seeded (`rng`); the stick, the strafe and the point are fixed. */
 export function aimsOf(p: Pattern, l: Laid, rng: Rng): XY[] {
   const { start: at, heading, length } = l, even = (k: number, n: number) => (n > 1 ? (k / (n - 1)) * length : 0);
   switch (p.shape) {
     case 'stick': return Array.from({ length: p.count }, (_, k) => offset(at, heading, even(k, p.count), 0));
-    case 'strafe': return Array.from({ length: p.count }, (_, k) => offset(at, heading, even(k, p.count), (rng.next() - 0.5) * p.width));
+    case 'strafe': return strafeAims(p, l, rng);
     case 'cluster': {
       const w = length * p.widthRatio;
       return Array.from({ length: p.count }, () => { const r = Math.sqrt(rng.next()), a = rng.next() * 2 * Math.PI; return offset(at, heading, length / 2 + (Math.cos(a) * r * length) / 2, (Math.sin(a) * r * w) / 2); });

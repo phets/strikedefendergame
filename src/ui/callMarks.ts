@@ -22,7 +22,7 @@
  */
 import type { MarkLayer } from '../render/marks/markLayer';
 import type { WeaponSpec } from '../rules/spec';
-import { offset, outlineOf, type Laid, type XY } from '../rules/pattern';
+import { offset, outlineOf, rocketsOf, type Laid, type XY } from '../rules/pattern';
 import { appearedShare, type MarkStyle } from './marks';
 import { isOnGround } from '../render/marks/markLayout';
 import { mppFor, spotOf, thrown } from './thrownKit';
@@ -186,20 +186,28 @@ function burst(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): 
  * stretched to fit), the first's wings on the lane's start and the last's point on its end, whole. */
 const CHEVRON = { point: 0.8, band: 0.55, pitch: 0.95 } as const;
 
+/** The rockets' flank lines' dashes, px on and off. */
+const ROCKET_DASH = [14, 9] as const;
+
 /** A strafe's lane as a row of open chevrons pointing the attack's way (`laid.heading`), spaced evenly from its start to
  * its end, the one pen; on one band of film round the lane (filmCarrier's own band: its cut the margin past the
- * chevrons' ink). No pill, dots, rings or ticks. Past the marks' ground, its line on the screen. */
+ * chevrons' ink); with rockets (rocketsOf), their reach dashed down either flank, the film wide enough for it. No
+ * pill, dots, rings or ticks. Past the marks' ground, its line on the screen. */
 function chevrons(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
   const { laid, weapon: w, alpha } = call, k = m.call, half = Math.max(w.radius, BAND_PX * MAP_MPP), end = offset(laid.start, laid.heading, laid.length, 0);
   const point = CHEVRON.point * half, deep = CHEVRON.band * half, n = Math.max(1, Math.round((laid.length - point - deep) / (CHEVRON.pitch * half)) + 1);
   const step = n > 1 ? (laid.length - point - deep) / (n - 1) : 0, rows = Array.from({ length: n }, (_, j) => deep + j * step);
-  if (![laid.start, end].every(p => isOnGround(layer.gpu.box, p, half + PEN_M))) {
+  // (With rockets, their reach either side: their farthest aim, half the footprint's width, and their blast's radius.)
+  const rocketReach = rocketsOf(w.pattern) && w.pattern.shape === 'strafe' ? w.pattern.width / 2 + w.radius : 0, outer = Math.max(half, rocketReach);
+  if (![laid.start, end].every(p => isOnGround(layer.gpu.box, p, outer + PEN_M))) {
     const a = c.project(lift(c, laid.start)), b = c.project(lift(c, end));
     if (a.isVisible && b.isVisible) layer.screen.segment(a, b, { rgb: k.rgb, alpha, width: k.line, ...casedBy(m) });
     return;
   }
   // (The film: a band round the lane's line reaching the pen's half width past the wings, round at its ends.)
-  polygon(layer, c, band(laid, half + PEN_M / 2), { rgb: k.rgb, alpha: 0, keep: true });
+  polygon(layer, c, band(laid, outer + PEN_M / 2), { rgb: k.rgb, alpha: 0, keep: true });
+  // The rockets' reach: a long dashed line down either flank, the lane's whole length (the upgrade sheet's ROCKETS).
+  if (rocketReach) for (const side of [1, -1]) layer.ground.segment(offset(laid.start, laid.heading, 0, side * rocketReach), offset(end, laid.heading, 0, side * rocketReach), { ...thrown(k.rgb, alpha), dash: ROCKET_DASH, filmUncut: true });
   for (const at of rows) {
     const put = (along: number, across: number) => offset(laid.start, laid.heading, at + along, across);
     const outline = [put(0, half), put(point, 0), put(0, -half), put(-deep, -half), put(point - deep, 0), put(-deep, half)];
