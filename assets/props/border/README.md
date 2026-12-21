@@ -64,7 +64,12 @@ ribbon. From the line eastward, as the fortifications stood in 1985:
 
 ```
 python assets/props/border/tools/course.py
+npx vite-node tools/bake/border.ts pointalpha-1985
 ```
+
+"The line" here is the state boundary as the map has it (border.json's `state`, the old parcels' zigzag). The line the
+game draws and its rules read (border.json's `lines`) runs on this fence: tools/bake/border.ts takes the fence's foot
+from `geisa_course.json`, so run it after course.py.
 
 The rules ignore it: nothing in it is a target. A strike wrecks the pieces it reaches (each piece's `_wrecked`), as it
 does every prop. The tanks of a mission drive through it.

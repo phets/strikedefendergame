@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { borderGround, borderPlaces, type BorderCourse } from '../../src/render/props/borderCourse';
 
 const course = JSON.parse(readFileSync('assets/props/border/geisa_course.json', 'utf8')) as BorderCourse;
-const lines = (JSON.parse(readFileSync('areas/pointalpha-1985/border.json', 'utf8')) as { lines: [number, number][][] }).lines;
+// (The kit stands by the boundary as the map has it, border.json's `state`; the line the game draws runs on the fence.)
+const lines = (JSON.parse(readFileSync('areas/pointalpha-1985/border.json', 'utf8')) as { state: [number, number][][] }).state;
 /** The distance from (x, y) to the border's line, m. */
 const toLine = (x: number, y: number) => Math.min(...lines.flatMap(l => l.slice(1).map((b, k) => {
   const a = l[k]!, dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));

@@ -54,13 +54,14 @@ describe('a bent front strip', () => {
     const { battle: s, balance: b } = startMission(roadGraph(roads), B, m, undefined, [], area, houses);
     const f = b.front!;
     expect(f.stretches).toBe(12);
-    // (Within 100 m: the border's own wiggles inside a stretch keep a straight piece of line back, up to 92 m north of
-    // Point Alpha.)
+    // (Within 150 m: the strip was drawn along the old parcels' boundary, 43 to 92 m short of it; since the line runs
+    // on the fence (tools/bake/border.ts, 2026-12-21), which stands 30 to 170 m east of that boundary, our line starts
+    // 77 to 146 m short of it, the most north of Point Alpha.)
     for (let k = 0; k < f.stretches; k++) for (const t of [0.1, 0.5, 0.9]) {
       const p = pointOf(f, s.front!.line[k]!, leftOf(f, k) + f.width * t), at = fromBorder(p.x, p.y);
       expect(at.isOurs, `stretch ${k} at ${t}`).toBe(true);
       expect(at.far, `stretch ${k} at ${t}`).toBeGreaterThan(25);
-      expect(at.far, `stretch ${k} at ${t}`).toBeLessThan(100);
+      expect(at.far, `stretch ${k} at ${t}`).toBeLessThan(150);
     }
   });
 

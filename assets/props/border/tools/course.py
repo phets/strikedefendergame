@@ -1,6 +1,6 @@
 """The strike game's border on the Geisa campaign's big table (a video game: 1985, the inner-German border between
 Rasdorf and Geisa): where the border kit's pieces stand, worked out from the border's line (areas/pointalpha-1985/
-border.json) and the GDR's patrol road (geisa_kolonnenweg.json, from OpenStreetMap), written to geisa_course.json for
+border.json's `state`, the boundary as the map has it) and the GDR's patrol road (geisa_kolonnenweg.json, from OpenStreetMap), written to geisa_course.json for
 src/render/props/borderCourse.ts.
 
     python assets/props/border/tools/course.py
@@ -33,9 +33,10 @@ POINT_ALPHA_BT9 = {"piece": "watchtower_square", "x": -499.1, "y": -3632.6, "tur
 BT11_AT = [700.0, 2050.0, 3120.0]                          # south, Wiesenfeld's side, the road cut
 ROAD_CUT = "r15899"                                         # the Rasdorf - Geisa road (areas network.json)
 
-line = [np.array(p, float) for l in json.load(open(os.path.join(ROOT, "areas/pointalpha-1985/border.json")))["lines"]
-        for p in l]
-lines = [[np.array(p, float) for p in l] for l in json.load(open(os.path.join(ROOT, "areas/pointalpha-1985/border.json")))["lines"]]
+# The boundary as the map has it (border.json's `state`; its `lines`, the line the players see, take this file's fence
+# course: tools/bake/border.ts, run after this).
+_border = json.load(open(os.path.join(ROOT, "areas/pointalpha-1985/border.json")))
+lines = [[np.array(p, float) for p in l] for l in _border.get("state", _border["lines"])]
 segs = [(a, b) for l in lines for a, b in zip(l, l[1:]) if BOX[0] - 300 < a[0] < BOX[2] + 300 and BOX[1] - 300 < a[1] < BOX[3] + 300]
 
 

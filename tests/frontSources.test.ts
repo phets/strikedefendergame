@@ -78,8 +78,10 @@ describe('BORDER’s sources', () => {
       flatten(s, cut!);
       expect(isFlattened(s, b.front!.sources!.find(z => z.id === cut)!)).toBe(true);
       expect(flattenedOf(s)).toBe(1);
-      // (Or until the attack is called off: no column comes after it, src/rules/frontCallOff.ts.)
-      while (s.sent < 20 && s.front!.calledOffAt === undefined) stepBattle(s, b);
+      // (Or until the attack is called off: no column comes after it, src/rules/frontCallOff.ts; or the battle is lost,
+      // nobody holding the line: with B's halls down his line now stands across the border, on the fence since
+      // 2026-12-21, at about 500 s, with 19 sent.)
+      while (s.sent < 20 && s.front!.calledOffAt === undefined && !isLost(s)) stepBattle(s, b);
       const gone = wavesFrom(s, cut!, s.sent), went = wavesFrom(s, goes!, s.sent);
       expect(gone.length).toBeGreaterThan(0);
       expect(went.length).toBeGreaterThan(0);

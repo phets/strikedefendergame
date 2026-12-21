@@ -45,6 +45,20 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - 6 stands (`BALANCE.fleet.stands`).
   - The pacing guidelines (last-star upgrade and the like) are guidelines, not rules. Don't chase every bot.
 
+## Current state (2026-12-21): the border's line runs on the fence
+
+The owner: "why is the black dashed line representing the border jagged like this? There are a fence and a road along
+the border - surely the dashed line should go along those?" The line was the Hesse / Thuringia state boundary from
+OpenStreetMap, which follows the old parcels' edges: a zigzag 30 to 170 m west of the fence. Now
+`areas/pointalpha-1985/border.json`'s `lines` (the dashed ink, the rules' `front.fence`, the mirror start, the
+objective's border, the fence breaks, the briefing sheets) take the fence's course across the big table
+(tools/bake/border.ts `alongFence`, from the border kit's `foot` in assets/props/border/geisa_course.json) and are eased
+over 100 m elsewhere (at most 26 m off the map's line); the boundary as the map has it stays as `state` (the kit's
+pillars stand on it). BORDER's strip and `ours.at` were drawn along the old line, so our tanks now start 77 to 146 m short
+of the drawn line instead of 43 to 92 m (tests/frontBend.test.ts allows 150), and his line stands across the border
+(BORDER lost) a little sooner when nobody holds it (tests/frontSources.test.ts: about 500 s with B's halls down, its
+loop now stops on the loss): moving our tanks up is the owner's call.
+
 ## Current state (2026-12-21): BORDER is won only once the enemy calls his attack off
 
 The owner: "Mission 1 is won unexpectedly. There are still plenty of red units on the map and columns heading towards
