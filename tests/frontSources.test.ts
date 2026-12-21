@@ -78,7 +78,8 @@ describe('BORDER’s sources', () => {
       flatten(s, cut!);
       expect(isFlattened(s, b.front!.sources!.find(z => z.id === cut)!)).toBe(true);
       expect(flattenedOf(s)).toBe(1);
-      while (s.sent < 20) stepBattle(s, b);
+      // (Or until the attack is called off: no column comes after it, src/rules/frontCallOff.ts.)
+      while (s.sent < 20 && s.front!.calledOffAt === undefined) stepBattle(s, b);
       const gone = wavesFrom(s, cut!, s.sent), went = wavesFrom(s, goes!, s.sent);
       expect(gone.length).toBeGreaterThan(0);
       expect(went.length).toBeGreaterThan(0);
@@ -91,7 +92,7 @@ describe('BORDER’s sources', () => {
     const { battle: s, balance: b } = start();
     const inBox = (z: SourcePlan, x: number, y: number) => { const [x0, y0, x1, y1] = z.box!; return x >= Math.min(x0, x1) && x <= Math.max(x0, x1) && y >= Math.min(y0, y1) && y <= Math.max(y0, y1); };
     const seen = new Set<string>(), from: Record<string, number> = {};
-    while (s.sent < 16) {
+    while (s.sent < 16 && s.front!.calledOffAt === undefined) {
       stepBattle(s, b);
       for (const v of s.vehicles) {
         if (v.wave < 0 || seen.has(v.id)) continue;
@@ -121,8 +122,9 @@ describe('BORDER’s sources', () => {
     while (s.sent <= last) { stepBattle(s, b); clear(); expect(isFrontWon(s)).toBe(false); }
     expect(isPushSpent(s)).toBe(true);
     const spentAt = s.time;
-    // (Its while from the last time a stretch gave: one may still give once after the push is spent, and be answered.)
-    while (!isFrontWon(s) && s.time < spentAt + 2 * b.front!.hold.stand) { stepBattle(s, b); clear(); }
+    // (Its while from the last time a stretch gave: one may still give once after the push is spent, and be answered;
+    // and the refills turned back on the roads have to leave first, src/rules/frontCallOff.ts.)
+    while (!isFrontWon(s) && s.time < spentAt + 600) { stepBattle(s, b); clear(); }
     expect(isFrontWon(s)).toBe(true);
     expect(s.time - spentAt).toBeGreaterThanOrEqual(b.front!.hold.stand - 0.1);
     expect(isPush(w, last)).toBe(true);
@@ -157,7 +159,10 @@ describe('BORDER’s sources', () => {
     expect(sent[0]!.along).toBeLessThanOrEqual(0);
     expect(kept(k)).toBe(want);
     // (It drives up and joins the line of its own stretch.)
+    // (With no push: the push spent, his attack would be called off and the refills turn back, src/rules/frontCallOff.ts.)
+    s.cfg = { ...s.cfg, waves: { ...s.cfg.waves!, push: undefined } };
     while (!sent[0]!.at && s.time < 600) { stepBattle(s, b); for (const v of s.vehicles) if (v.wave >= 0) v.hp = 0; }
+    expect(s.front!.calledOffAt).toBeUndefined();
     expect(sent[0]!.stretch).toBe(k);
   });
 

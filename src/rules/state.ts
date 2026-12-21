@@ -58,7 +58,10 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
   isEmptied?: boolean;
   /** Whether it has fired its smoke (src/rules/smoke.ts). */
-  hasSmoked?: boolean }
+  hasSmoked?: boolean;
+  /** Turned back once the enemy's attack is called off (src/rules/frontCallOff.ts): it drives back down its road,
+   * facing the way it came, and leaves the table at its road's start. */
+  isTurned?: true }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
 interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }

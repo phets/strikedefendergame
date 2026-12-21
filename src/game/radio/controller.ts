@@ -1,12 +1,14 @@
 /**
  * The ground controller's radio lines (a video game; src/game/radioEvents.ts): a wave in (who, from where, what, at which
- * position, in how long), its air defence spotted, amphibians ashore, a position under attack or lost, and a star at
- * risk.
+ * position, in how long), its air defence spotted, amphibians ashore, a position under attack or lost, a star at
+ * risk, and the enemy's attack called off and then over.
  *
  * @module
  */
 import { driveSpeed } from '../../rules/vehicles';
 import { isLost } from '../../rules/refusal';
+import { isCalledOff } from '../../rules/frontCallOff';
+import { holdLeftOf } from '../../rules/frontReserve';
 import { shopOf } from '../../rules/shop';
 import type { AssetSpec, Balance } from '../../rules/spec';
 import type { Battle, Vehicle } from '../../rules/state';
@@ -50,6 +52,20 @@ export function waveEvents(w: RadioWatch, s: Battle, b: Balance, m: Mission): Ra
     }
     if (r.water !== undefined && !w.landed.has(n) && lead.along >= r.water) { w.landed.add(n); out.push(ev(s.time, 'control', 2, { is: 'landed', from })); }
   }
+  return out;
+}
+
+/** How long before a hold's win its last call is said, s of battle time (4 s heard at x4, the line's length; the
+ * battle's clock and its radio stop at the win). */
+export const ATTACK_OVER_S = 16;
+
+/** The enemy's attack called off (src/rules/frontCallOff.ts: no more columns, those on the roads turned back), and
+ * then over, ATTACK_OVER_S before the win: each said once. */
+export function callOffEvents(w: RadioWatch, s: Battle): RadioEvent[] {
+  const out: RadioEvent[] = [];
+  if (!w.isCalledOff && isCalledOff(s)) { w.isCalledOff = true; out.push(ev(s.time, 'control', 1, { is: 'calledOff' })); }
+  const left = holdLeftOf(s);
+  if (w.isCalledOff && !w.isOver && left !== null && left <= ATTACK_OVER_S) { w.isOver = true; out.push(ev(s.time, 'control', 1, { is: 'attackOver' })); }
   return out;
 }
 

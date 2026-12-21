@@ -45,6 +45,20 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - 6 stands (`BALANCE.fleet.stands`).
   - The pacing guidelines (last-star upgrade and the like) are guidelines, not rules. Don't chase every bot.
 
+## Current state (2026-12-21): BORDER is won only once the enemy calls his attack off
+
+The owner: "Mission 1 is won unexpectedly. There are still plenty of red units on the map and columns heading towards
+the border but the game finishes and I won without knowing why ... there also has to be an evident stop in enemy
+reinforcements." The cause: the hold was won `hold.stand` (75 s) after the push's last column (wave 12 of the list)
+was spent, while the list's repeated rows (`loopFrom` 13) and his line's refills (`theirs.refill`) went on driving up
+the roads. Now (`src/rules/frontCallOff.ts`, a push front's only): the first step the push is spent with every stretch
+standing, he calls his attack off (`FrontState.calledOffAt`): no column and no refill more, and every vehicle of his on
+a road turns back (`Vehicle.isTurned`: drives back down its road facing the way it came, joins no line, leaves at its
+road's start, `isLeft`), and his red chevrons (the briefing's axis of his push, src/ui/objectiveInk.ts) are wiped off. Won once the line has stood `hold.stand` s since the call-off (the turned ones may still be seen driving off: waiting
+for the last to leave took up to four minutes more). The controller says `calledOff` ("No more columns on the road.")
+and, 16 s before the win, `attackOver` ("It looks like the assault is over. Well done, the border is safe."): the owner's own recordings, placeholders (manifest `placeholder`,
+generate.mjs makes them again over his). Tests: tests/frontCallOff.test.ts.
+
 ## Current state (2026-12-20): ULSTER's enemy line starts back from the border
 
 The owner, of ULSTER's start: "look at how several red units start across the border. They shouldn't. In mission 1 we

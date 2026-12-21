@@ -82,6 +82,13 @@ for (const a of AT) {
   [`We've lost ${a}.`, `${cap(a)} has fallen.`, `${cap(a)}'s gone.`].forEach((t, i) => add(1, C, 'positionLost', `positionLost-${slug(a)}-${i + 1}`, t));
   [`They're close to ${a}.`, `Half a minute and they're at ${a}.`, `One's nearly at ${a}.`].forEach((t, i) => add(2, C, 'starKeepOut', `starKeepOut-${slug(a)}-${i + 1}`, t));
 }
+// The enemy's attack called off, and then over, just before the win (src/rules/frontCallOff.ts; the owner, 2026-12-21:
+// "a voice somehow describing that no more enemy columns are approaching"): the second is the mission's own.
+// (Both are the owner's own recordings for now, placeholders until the ElevenLabs credits come back: generate.mjs
+// makes them again over his, under the same files.)
+each(1, C, 'calledOff', ['No more columns on the road.']);
+add(1, C, 'attackOver', 'attackOver-geisa-hold-1', 'It looks like the assault is over. Well done, the border is safe.');
+for (const c of clips) if (c.event === 'calledOff' || c.event === 'attackOver') c.placeholder = true;
 each(1, C, 'landing', ['They\'re on the beach!', 'They\'re ashore!', 'Landing, they\'re out of the water!'], true);
 each(2, C, 'starTempo', ['Next column\'s due, and the last one\'s still moving.', 'Fifteen seconds to the next column, the last one\'s still alive.', 'There\'s some left from the last one, and the next is due.']);
 each(2, C, 'starSpend', ['Watch the spending.', 'We\'re near the budget.', 'Easy on the money, we\'re nearly at the limit.']);
@@ -111,7 +118,7 @@ for (const w of WAVES) {
 
 // Names: the sound expert's list, vo-<callsign>-<event>-<variant>.mp3, flat.
 const SPK = { hog: 'hog11', viper: 'viper21', pig: 'pig41', buff: 'buff31', weasel: 'weasel51', cobra: 'cobra61', light: 'light', heavy: 'heavy', controller: 'ctl' };
-const EV = { checkIn: 'checkin', rollingIn: 'rollin', weaponsAway: 'away', takingFire: 'hit', returning: 'rtb', ready: 'ready', lost: 'lost', starNoLoss: 'nolossrisk', underAttack: 'attack', positionLost: 'fallen', starKeepOut: 'keepout', aaShilka: 'aa-shilka', aaSa9: 'aa-sa9', aaBoth: 'aa-both', landing: 'landing', starTempo: 'tempo', starSpend: 'spend', wave: 'wave', waveShort: 'waveshort' };
+const EV = { checkIn: 'checkin', rollingIn: 'rollin', weaponsAway: 'away', takingFire: 'hit', returning: 'rtb', ready: 'ready', lost: 'lost', starNoLoss: 'nolossrisk', underAttack: 'attack', positionLost: 'fallen', starKeepOut: 'keepout', aaShilka: 'aa-shilka', aaSa9: 'aa-sa9', aaBoth: 'aa-both', landing: 'landing', calledOff: 'calledoff', attackOver: 'over', starTempo: 'tempo', starSpend: 'spend', wave: 'wave', waveShort: 'waveshort' };
 /** A clip's file name, without the extension. */
 function nameOf(c) {
   const who = c.voice ?? SPK[c.speaker];
@@ -142,8 +149,8 @@ const SAY = [[/SA-9s/g, 'S-A nines'], [/SA-9/g, 'S-A nine'], [/BTRs/g, 'B-T-Rs']
 const spoken = t => SAY.reduce((s, [a, b]) => s.replace(a, b), t);
 const files = clips.filter((c, i, a) => a.findIndex(d => d.file === c.file) === i);
 const chars = files.reduce((s, c) => s + spoken(c.text).length, 0);
-const about = 'The strike game radio clips (tools/voices/lines.mjs, from radio-lines.md and the missions\' spoken names). Each clip: tier (1 first), speaker, event, variant id, display text, the text the voice is sent (say, when it differs), urgent (said livelier), file (relative to this folder; same text in the same voice shares a file). Voices: ElevenLabs premade, eleven_multilingual_v2.';
-const json = clips.map(({ tier, speaker, event, id, text, urgent, file }) => ({ tier, speaker, event, id, text, ...(spoken(text) !== text ? { say: spoken(text) } : {}), ...(urgent ? { urgent } : {}), file }));
+const about = 'The strike game radio clips (tools/voices/lines.mjs, from radio-lines.md and the missions\' spoken names). Each clip: tier (1 first), speaker, event, variant id, display text, the text the voice is sent (say, when it differs), urgent (said livelier), placeholder (the owner\'s own recording, made again by generate.mjs over it), file (relative to this folder; same text in the same voice shares a file). Voices: ElevenLabs premade, eleven_multilingual_v2.';
+const json = clips.map(({ tier, speaker, event, id, text, urgent, placeholder, file }) => ({ tier, speaker, event, id, text, ...(spoken(text) !== text ? { say: spoken(text) } : {}), ...(urgent ? { urgent } : {}), ...(placeholder ? { placeholder } : {}), file }));
 writeFileSync(join(ROOT, 'src/audio/voices/manifest.json'), JSON.stringify({ about, voices: VOICES, clips: json }, null, 1) + '\n');
 const md = ['# Radio lines sheet', '', `Built by \`node tools/voices/lines.mjs\`: ${clips.length} clips, ${files.length} files to generate, ${chars} characters sent (each file once, as spoken). Voices: ElevenLabs premade (${Object.entries(VOICES).map(([k, v]) => `${k} ${v}`).join(', ')}), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), each in its own proposed voice (hog12 Bill, viper22 Charlie, tools/voices/voices.json), **for the owner to hear before generating**; a second battery (light2) has no lines yet, since no upgrade adds one.`, ''];
 for (const who of [...new Set(files.map(c => c.voice ?? SPK[c.speaker]))]) {

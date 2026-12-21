@@ -49,11 +49,13 @@ const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
 /** How far along its route vehicle `v` gets in `dtS` s, slowed afloat (src/rules/water.ts) and, with the table's
  * `column.climb`, on its route's climbs (src/rules/climb.ts); a nest, nowhere. */
 export function alongAfter(s: Battle, b: Balance, v: Vehicle, dtS: number): number {
-  if (v.at) return v.along;
+  // (One turned back, src/rules/frontCallOff.ts, drives down its road as far as it would up it here; gone at its start.)
+  if (v.at || (v.isTurned && v.along <= 0)) return v.along;
   const r = s.routes[v.route]!, o = { speed: driveSpeed(b, v), share: shareOf(b), dtS };
   const next = b.column.climb && r.zs ? advanceClimbing(r, v.along, { ...o, climb: b.column.climb }) : advance(r, v.along, o);
   // (Slowed through a crossing made for the game: src/rules/bridges.ts.)
-  return throughSlow(r, v.along, next, dtS);
+  const ahead = throughSlow(r, v.along, next, dtS);
+  return v.isTurned ? Math.max(0, 2 * v.along - ahead) : ahead;
 }
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
@@ -68,7 +70,13 @@ export function driveSpeed(b: Balance, v: Vehicle): number {
 
 /** Where a vehicle is (m, the area's frame) and its heading (one standing `at` its place: the way it faces, north
  * when it has none). */
-export const vehiclePlace = (s: Battle, v: Vehicle) => (v.at ? { x: v.at.x, y: v.at.y, heading: v.facing ?? 0 } : placeAlong(s.routes[v.route]!, v.along));
+export const vehiclePlace = (s: Battle, v: Vehicle) => (v.at ? { x: v.at.x, y: v.at.y, heading: v.facing ?? 0 } : v.isTurned ? turnedPlace(s, v) : placeAlong(s.routes[v.route]!, v.along));
+
+/** Where a vehicle turned back is (src/rules/frontCallOff.ts): on its road, facing the way it came. */
+function turnedPlace(s: Battle, v: Vehicle): { x: number; y: number; heading: number } {
+  const p = placeAlong(s.routes[v.route]!, v.along);
+  return { x: p.x, y: p.y, heading: (p.heading + Math.PI) % (2 * Math.PI) };
+}
 
 /** Where a player can tell a vehicle will be in `dtS` s: placeAfter, or, for one in smoke (src/rules/smoke.ts), where it is
  * now. */

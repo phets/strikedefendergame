@@ -297,7 +297,8 @@ const NEXT_M = 5;
 export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: number[], theirsOn: number[]): void {
   for (const v of s.vehicles) {
     // (A tank sent to fill the enemy's line is of no wave, and joins the stretch it fills: src/rules/frontRefill.ts.)
-    if (v.hp <= 0 || v.along < 0 || v.at || (v.wave < 0 && v.refill === undefined)) continue;
+    // (Nor one turned back: src/rules/frontCallOff.ts.)
+    if (v.hp <= 0 || v.along < 0 || v.at || v.isTurned || (v.wave < 0 && v.refill === undefined)) continue;
     // (At its road's end it chooses and leaves however far it still is: a road that stops short of the line, at a cut
     // border.)
     const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`, isEnd = v.along >= s.routes[v.route]!.length - 1;

@@ -45,9 +45,10 @@ export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' |
   const breaks: FenceBreakPose[] = [];
   /** The vehicles' drawn headings, eased round their bends (drawnHeading.ts: the picture's, never the rules'). */
   const drawn = createDrawnHeadings();
-  /** Enemy vehicle `v` at `p` (the rules' place): its drawn heading, along its road's chord where it drives one. */
+  /** Enemy vehicle `v` at `p` (the rules' place): its drawn heading, along its road's chord where it drives one (back
+   * down it once turned back, src/rules/frontCallOff.ts: it turns round on the road as any vehicle turns). */
   const theirHeading = (v: Vehicle, p: { heading: number }) =>
-    drawn.of(v.id, v.type, v.at ? p.heading : chordHeading(battle.routes[v.route]!, v.along, chordHalf(table.column.body), p.heading), battle.time);
+    drawn.of(v.id, v.type, v.at ? p.heading : chordHeading(battle.routes[v.route]!, v.along, chordHalf(table.column.body), p.heading) + (v.isTurned ? Math.PI : 0), battle.time);
   return (hud: HudModel) => {
     // (A line tank driving after its line, src/rules/front.ts: its tracks turn at the line's most.)
     const lineSpeed = table.front?.move.max ?? 0;

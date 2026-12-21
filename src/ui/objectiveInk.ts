@@ -9,7 +9,8 @@
  *   objective, red along the enemy's push the briefing expects, fading in at its start and out at its end (the owner,
  *   2026-12-20, after the round 2 build: "absolutely tooooooo heavy ... a series of cutout arrows that slide across the
  *   battlefield"); `?objInk=heavy` brings round 2's broad hollow arrows and pens back to compare. One tied to an
- *   objective goes once that objective is done.
+ *   objective goes once that objective is done; the enemy's go once he calls his attack off (src/rules/frontCallOff.ts:
+ *   BORDER's push broken, his columns turning back).
  * - **Pens:** every stroke twice the tanks' one pen (projector.ts PEN_M), held to the map as theirs; the tags small,
  *   in their shape's middle.
  * - **Shapes:** each objective's own outline, hand-rounded through its points so it follows the ground it names (the
@@ -30,6 +31,7 @@ import { GEL_OURS_INK, GEL_THEIRS_INK, PEN_M } from '../render/marks/projector';
 import { earcut } from '../render/houses/footprintGeometry';
 import { leftOf, pointOf } from '../rules/frontFrame';
 import { startOf } from '../rules/frontObjective';
+import { isCalledOff } from '../rules/frontCallOff';
 import { VERB_TEXT, isObjectiveDone, threatenedOf, type ObjectiveArrow, type ObjectiveMark, type ObjectivesPlan } from '../rules/objectives';
 import type { Battle } from '../rules/state';
 import { thrown } from './thrownKit';
@@ -263,6 +265,8 @@ export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number,
       for (const m of marks) layer.ground.fill(m.tint, m.fill);
       for (const a of arrows) {
         if (a.arrow.until !== undefined && done[a.arrow.until]) continue;
+        // (The enemy's axis of attack wiped off once he calls the attack off: src/rules/frontCallOff.ts.)
+        if (a.arrow.side === 'theirs' && isCalledOff(s)) continue;
         if (look.isTrain) train(layer, a, nowMs / 1000);
         else layer.ground.polyline(a.outline, a.ink);
       }

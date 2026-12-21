@@ -183,8 +183,9 @@ export function queueMoves(s: Battle, b: Balance, move: (v: Vehicle) => number, 
     list.sort((p, q) => q.along - p.along || p.wave - q.wave || p.slot - q.slot);
     let ahead: number | null = null, isAheadStopped = false;
     for (const v of list) {
-      // A nest in its building (src/rules/dismount.ts): it never moves and holds no one up.
-      if (v.at) continue;
+      // A nest in its building (src/rules/dismount.ts): it never moves and holds no one up. One turned back
+      // (src/rules/frontCallOff.ts) drives the other way: queued below.
+      if (v.at || v.isTurned) continue;
       if (s.units.length && isFighting(s, b, v, place(v))) { v.isHalted = true; ahead = v.along; isAheadStopped = true; continue; }
       const free = move(v), limit = ahead === null ? Infinity : ahead - (isAheadStopped ? jam : gap), end = s.routes[v.route]!.length;
       if (free > limit) {
@@ -195,6 +196,24 @@ export function queueMoves(s: Battle, b: Balance, move: (v: Vehicle) => number, 
       ahead = v.along;
       isAheadStopped = v.isHalted === true || v.along >= end;
     }
+    queueTurned(s, b, list, move, place);
+  }
+}
+
+/** The vehicles turned back on one road (`list`, foremost up the road first; src/rules/frontCallOff.ts) queued as
+ * queueMoves queues the rest, the other way: the one nearest the road's start first, each keeping the gap behind the
+ * one ahead of it down the road. */
+function queueTurned(s: Battle, b: Balance, list: readonly Vehicle[], move: (v: Vehicle) => number, place: (v: Vehicle) => XY): void {
+  const gap = b.column.gap, jam = b.column.jam ?? gap / 2;
+  let ahead: number | null = null, isAheadStopped = false;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const v = list[i]!;
+    if (v.at || !v.isTurned || v.along <= 0) continue;
+    if (s.units.length && isFighting(s, b, v, place(v))) { v.isHalted = true; ahead = v.along; isAheadStopped = true; continue; }
+    const free = move(v), limit = ahead === null ? -Infinity : ahead + (isAheadStopped ? jam : gap);
+    if (free < limit) { v.along = Math.min(v.along, limit); v.isHalted = isAheadStopped; } else v.along = free;
+    ahead = v.along;
+    isAheadStopped = v.isHalted === true;
   }
 }
 

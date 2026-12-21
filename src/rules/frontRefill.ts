@@ -11,6 +11,7 @@
  *   chooses nothing: it joins the line it fills). The road is a column road reaching that stretch (a wave's whose
  *   sector holds it), never one out of a source that can be flattened, so a flattened zone sends nobody.
  * - **The cue** is the tanks themselves, driving up the roads one after another as the line loses them.
+ * - **Called off** (src/rules/frontCallOff.ts): no tank is sent any more, and those on their way turn back.
  *
  * Pure; no dice. Its tanks are of no wave (`wave` -1, as the line's own): they are never part of the push and never
  * beaten.
@@ -64,7 +65,8 @@ function sendRefill(s: Battle, b: Balance, f: FrontSpec, front: FrontState, k: n
  * last vehicle on that road. */
 export function refillLine(s: Battle, b: Balance, f: FrontSpec, front: FrontState): void {
   const plan = f.theirs.refill;
-  if (!plan || front.isForming) return;
+  // (None once the enemy's attack is called off: src/rules/frontCallOff.ts.)
+  if (!plan || front.isForming || front.calledOffAt !== undefined) return;
   const isFirst = front.refilled === undefined;
   if (isFirst) front.refilled = 0;
   for (let k = 0; k < f.stretches; k++) {

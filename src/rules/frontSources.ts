@@ -15,7 +15,8 @@
  *   it left on a road, and every stretch of ours standing for `hold.stand` s since.
  * - **The cue** is the world: the zone's buildings stand or lie in rubble, its letter and outline in black ink on the
  *   table (src/ui/sourceInk.ts), and the columns rolling out of it stop once it is flattened. The push is seen only by
- *   sight (the owner: no warning ink, no radio).
+ *   sight (the owner: no warning ink); once it is broken the enemy calls his attack off, in sight and on the radio
+ *   (src/rules/frontCallOff.ts).
  *
  * Pure; no dice.
  *

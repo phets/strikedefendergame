@@ -175,7 +175,10 @@ export interface FrontState {
   apart?: number[];
   /** A front with a push along our road (src/rules/frontPush.ts): how many of its platoons have been sent, and when the
    * next is due (game time, s); absent before the first. */
-  pushed?: number; nextPush?: number }
+  pushed?: number; nextPush?: number;
+  /** A front won by breaking the enemy's push (src/rules/frontCallOff.ts): when he called his attack off (game time,
+   * s); absent before, and in every other front. */
+  calledOffAt?: number }
 
 /** What the picture reads of the front (the front's report, src/game/frontReport.ts; the picture itself draws the units' zones, src/ui/frontZones.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
