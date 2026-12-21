@@ -70,7 +70,7 @@ describe('GEISA SOUTH: his line on the Ulster\'s east bank', () => {
 describe('GEISA SOUTH: his assault on the north bridge', () => {
   it('sends columns up the east bank\'s road whose way ends at the bridge we keep', () => {
     const { battle: s, balance: b } = start(), w = b.waves!, keep = b.front!.keep!;
-    const rows = MISSIONS['geisa-south']!.waves!.list.map((q, n) => (isAssault(w, n) ? n : -1)).filter(n => n >= 0);
+    const rows = MISSIONS['geisa-south']!.waves!.list.map((_, n) => (isAssault(w, n) ? n : -1)).filter(n => n >= 0);
     expect(rows.length).toBeGreaterThanOrEqual(2);
     for (const r of s.routes.filter(q => q.to === 1)) {
       const end = r.pts.at(-1)!;
