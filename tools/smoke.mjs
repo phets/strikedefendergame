@@ -136,6 +136,11 @@ try {
   // loss shown before the release, then the aircraft's hit points after its pass.
   // Once a running anti-aircraft vehicle is on the map.
   await page.waitForFunction(() => window.__strike.overAa(10) !== null, null, { timeout: 90000, polling: 250 });
+  // (Seen driving a second first: the preview reckons each vehicle from its velocity measured from its own movement,
+  // src/game/velocities.ts, none yet for one just on the map; the owner, 2026-12-21, "the heading of the road should
+  // have nothing to do with dead-reckoning".)
+  const onAt = await page.evaluate(() => window.__strike.time());
+  await page.waitForFunction(t0 => window.__strike.time() >= t0 + 1, onAt, { timeout: 30000, polling: 50 });
   await page.keyboard.press('KeyP');
   await page.evaluate(() => window.__strike.pick(0));
   // Drawn along the road just past a running anti-aircraft vehicle: the pass comes in over it (the camera is put over
