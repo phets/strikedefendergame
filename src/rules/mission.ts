@@ -45,7 +45,7 @@ import type { ObjectivesPlan } from './objectives';
  * `flank`: a column that comes in by the front's open flank and stands round the end of our line there
  * (src/rules/frontFlank.ts); `stretches`: on a front, the first and the last stretch it may join (its sector: where
  * its road leads; any when absent, src/rules/frontArrive.ts). */
-interface MissionWave { entry: string; mix: string[]; to?: string; before?: number; with?: boolean; counter?: boolean; flank?: boolean; stretches?: [number, number];
+interface MissionWave { entry: string; mix: string[]; to?: string; before?: number; with?: boolean; counter?: boolean; flank?: boolean; assault?: boolean; stretches?: [number, number];
   /** The source it rolls out of (one of its front's `sources` by id, src/rules/frontSources.ts): not sent once that
    * source is flattened. */
   from?: string;
@@ -169,7 +169,7 @@ export interface Mission {
  * endless tail). */
 function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves, list = allWaves(m), later = (m.acts ?? []).slice(1), loopFrom = list.length - (later[later.length - 1]?.waves?.list.length ?? 0);
-  return { first: w.first, every: w.every, before: list.map(q => (q.with ? 0 : q.before ?? w.every)), mixes: list.map(q => q.mix), ...(list.some(q => q.with) ? { together: list.map(q => !!q.with) } : {}), ...(list.some(q => q.counter) ? { counter: list.map(q => !!q.counter) } : {}), ...(list.some(q => q.flank) ? { flank: list.map(q => !!q.flank) } : {}), ...(list.some(q => q.stretches) ? { sectors: list.map(q => q.stretches ?? null) } : {}), ...(list.some(q => q.from) ? { sources: list.map(q => q.from ?? null) } : {}), ...(list.some(q => q.push) ? { push: list.map(q => !!q.push) } : {}), ...(list.some(q => q.ahead !== undefined) ? { aheads: list.map(q => q.ahead ?? null) } : {}), ...(later.length ? { loopFrom } : w.loopFrom !== undefined ? { loopFrom: w.loopFrom } : {}), growth: w.growth ?? [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
+  return { first: w.first, every: w.every, before: list.map(q => (q.with ? 0 : q.before ?? w.every)), mixes: list.map(q => q.mix), ...(list.some(q => q.with) ? { together: list.map(q => !!q.with) } : {}), ...(list.some(q => q.counter) ? { counter: list.map(q => !!q.counter) } : {}), ...(list.some(q => q.flank) ? { flank: list.map(q => !!q.flank) } : {}), ...(list.some(q => q.assault) ? { assault: list.map(q => !!q.assault) } : {}), ...(list.some(q => q.stretches) ? { sectors: list.map(q => q.stretches ?? null) } : {}), ...(list.some(q => q.from) ? { sources: list.map(q => q.from ?? null) } : {}), ...(list.some(q => q.push) ? { push: list.map(q => !!q.push) } : {}), ...(list.some(q => q.ahead !== undefined) ? { aheads: list.map(q => q.ahead ?? null) } : {}), ...(later.length ? { loopFrom } : w.loopFrom !== undefined ? { loopFrom: w.loopFrom } : {}), growth: w.growth ?? [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
     // (A front mission's columns keep coming: the owner, 2026-12-09.)
     bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(m.front ? { growthEvery: w.growthEvery ?? 1 } : { last: list.length }), early: w.early ?? b.waves?.early ?? 0, ...(w.pace ?? b.waves?.pace ? { pace: w.pace ?? b.waves!.pace! } : {}), ...(w.ahead ? { ahead: w.ahead } : {}) };
 }
@@ -272,6 +272,7 @@ export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void 
   if (beyond) b.front!.ground!.limit = beyond;
   const posts = b.front ? [...(b.front.push && b.front.road ? postsOf(b.front.push, b.front.road, b.front.fire.range) : []), ...heldPostsOf(b.front.held ?? [], b.front.fire.range)] : [];
   if (posts.length) b.front!.posts = posts;
+  if (b.front?.theirs.held) b.front.theirPosts = heldPostsOf(b.front.theirs.held, b.front.fire.range);
   // (Each act reads the same ground, road and hold lines as the mission; an act with its own objective, its own hold
   // lines and the ground's cells past them.)
   for (const act of b.front?.acts ?? []) if (act.spec) {

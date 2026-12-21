@@ -93,6 +93,9 @@ export interface WavesSpec { first: number; every: number; before?: number[]; mi
   /** The waves that are flank columns (a front mission's with an open flank, src/rules/frontFlank.ts): one a mix,
    * repeating as `together`. */
   flank?: boolean[];
+  /** The waves that are assault columns (a front mission's, src/rules/frontStand.ts: they drive their whole road and
+   * stand and fight at its end): one a mix, repeating as `together`. */
+  assault?: boolean[];
   /** The stretches each wave may join on a front (a mission's `stretches`: the first and the last; null, any;
    * src/rules/frontArrive.ts): one a mix, repeating as `together`. */
   sectors?: ([number, number] | null)[];

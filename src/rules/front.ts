@@ -118,6 +118,7 @@ import { isTakeHeld, watchTake } from './frontTake';
 import { refillLine } from './frontRefill';
 import { sendPush } from './frontPush';
 import { backOf, borderReach, isBackFrom } from './frontMirror';
+import { heldVehiclesOf } from './frontStand';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
 import { acrossOf, apartOf, depthOf, frameOf, standOffOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
@@ -244,6 +245,8 @@ export function newFront(b: Balance, routes: readonly Route[], seed = 0): { fron
     theirs.push({ id, type: w.type, route: 0, slot: 0, along, hp: b.types[w.type]?.hp ?? 100, reloadAt: 0, wave: -1, at: pointOf(f, depth, across), facing: back, stretch: k, across, depth, behind: w.behind });
   });
   if (kept) keepApart(f, front, theirs);
+  // (His held lines beyond the strip: src/rules/frontStand.ts.)
+  theirs.push(...heldVehiclesOf(b, f, front, along));
   return { front, theirs };
 }
 

@@ -63,7 +63,7 @@ function checkWaveRows(out: Problems, path: string, v: unknown, entries: Readonl
     if (!wave) return;
     checkString(out, `${path}[${k}].entry`, wave.entry, [...entries]);
     checkString(out, `${path}[${k}].to`, wave.to, [...positions], true);
-    for (const flag of ['with', 'counter', 'flank', 'push']) if (wave[flag] !== undefined && typeof wave[flag] !== 'boolean') out.push(`${path}[${k}].${flag}: not true or false`);
+    for (const flag of ['with', 'counter', 'flank', 'push', 'assault']) if (wave[flag] !== undefined && typeof wave[flag] !== 'boolean') out.push(`${path}[${k}].${flag}: not true or false`);
     if (wave.with === true && k === 0) out.push(`${path}[0].with: the first wave has none before it`);
     const mix = checkArray(out, `${path}[${k}].mix`, wave.mix);
     mix.forEach((t, n) => checkString(out, `${path}[${k}].mix[${n}]`, t));
@@ -243,11 +243,13 @@ function checkLimitAndPush(out: Problems, f: Record<string, unknown>): void {
     if (pts.length < 3) out.push('front.limit: an outline of three points or more');
     pts.forEach((p, k) => checkPoint(out, `front.limit[${k}]`, p));
   }
-  checkArray(out, 'front.held', f.held, true).forEach((line, k) => {
-    const pts = checkArray(out, `front.held[${k}]`, line);
-    if (pts.length < 2) out.push(`front.held[${k}]: a line of two points or more`);
-    pts.forEach((p, j) => checkPoint(out, `front.held[${k}][${j}]`, p));
+  for (const [at, v] of [['front.held', f.held], ['front.theirs.held', fieldsOf(f.theirs)?.held]] as const) checkArray(out, at, v, true).forEach((line, k) => {
+    const pts = checkArray(out, `${at}[${k}]`, line);
+    if (pts.length < 2) out.push(`${at}[${k}]: a line of two points or more`);
+    pts.forEach((p, j) => checkPoint(out, `${at}[${k}][${j}]`, p));
   });
+  const keep = checkObject(out, 'front.keep', f.keep, true);
+  if (keep) { checkPoint(out, 'front.keep.at', keep.at); checkNumber(out, 'front.keep.radius', keep.radius, 1); }
   const push = checkObject(out, 'front.push', f.push, true);
   if (!push) return;
   for (const k of ['from', 'to']) checkPoint(out, `front.push.${k}`, push[k]);
