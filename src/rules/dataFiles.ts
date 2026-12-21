@@ -85,6 +85,10 @@ function checkPlatoons(out: Problems, path: string, v: unknown): void {
   checkNumber(out, `${path}.tanks`, arrive.tanks, 1);
   checkNumber(out, `${path}.ahead`, arrive.ahead, 0, Infinity, true);
   checkNumber(out, `${path}.platoons`, arrive.platoons, 1, Infinity, true);
+  checkNumber(out, `${path}.opening`, arrive.opening, 1, Infinity, true);
+  if (arrive.keepRoad !== undefined && arrive.keepRoad !== true) out.push(`${path}.keepRoad: true or absent`);
+  const refill = checkObject(out, `${path}.refill`, arrive.refill, true);
+  if (refill) checkNumber(out, `${path}.refill.delay`, refill.delay, 0);
   checkString(out, `${path}.to`, arrive.to, ['thinnest'], true);
 }
 
@@ -248,6 +252,13 @@ function checkLimitAndPush(out: Problems, f: Record<string, unknown>): void {
     if (pts.length < 2) out.push(`${at}[${k}]: a line of two points or more`);
     pts.forEach((p, j) => checkPoint(out, `${at}[${k}][${j}]`, p));
   });
+  const wheel = checkObject(out, 'front.wheel', f.wheel, true);
+  if (wheel) {
+    for (const k of ['ours', 'theirs']) if (!Number.isInteger(wheel[k]) || Number(wheel[k]) < 0) out.push(`front.wheel.${k}: a held line's number`);
+    checkPoint(out, 'front.wheel.to', wheel.to);
+    checkNumber(out, 'front.wheel.speed', wheel.speed, Number.MIN_VALUE);
+    checkNumber(out, 'front.wheel.feed', wheel.feed, 1, Infinity, true);
+  }
   const keep = checkObject(out, 'front.keep', f.keep, true);
   if (keep) { checkPoint(out, 'front.keep.at', keep.at); checkNumber(out, 'front.keep.radius', keep.radius, 1); }
   const push = checkObject(out, 'front.push', f.push, true);

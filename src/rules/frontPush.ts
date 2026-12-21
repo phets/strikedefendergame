@@ -43,7 +43,9 @@ export interface PushPlan { from: [number, number]; to: [number, number]; arrive
 
 /** One post of the push: how far along our road, m, and its place and the road's heading there; or one of a line
  * held from the start (`held`: its `along` is along its own line, and a tank of ours stands on it at the start). */
-export interface Post { along: number; x: number; y: number; heading: number; held?: true }
+export interface Post { along: number; x: number; y: number; heading: number; held?: true;
+  /** A held line's post: the line's number in `front.held`. */
+  line?: number }
 
 /** Where along route `r` it passes nearest the point `p`, m (on its segments). */
 export function alongNearest(r: Route, p: readonly [number, number]): number {
@@ -73,15 +75,15 @@ export function postsOf(p: Pick<PushPlan, 'from' | 'to'>, road: Route, range: nu
  * `range` m (spacingOf), a post at each end of each piece, so the posts' zones overlap along the whole line. */
 export function heldPostsOf(lines: readonly (readonly [number, number])[][], range: number): Post[] {
   const out: Post[] = [];
-  for (const line of lines) {
+  lines.forEach((line, k) => {
     const road = routeOf(line.map(p => [p[0], p[1]] as [number, number])), step = spacingOf(road.length, range), n = Math.round(road.length / (step || 1));
-    for (let i = 0; i <= n; i++) { const q = placeAlong(road, i * step); out.push({ along: i * step, x: q.x, y: q.y, heading: q.heading, held: true }); }
-  }
+    for (let i = 0; i <= n; i++) { const q = placeAlong(road, i * step); out.push({ along: i * step, x: q.x, y: q.y, heading: q.heading, held: true, line: k }); }
+  });
   return out;
 }
 
-/** The holder of post `n` in front `front`: a live tank of ours on it, or undefined. */
-const holderOf = (front: FrontState, n: number): FrontTank | undefined => front.ours.find(t => t.post === n && t.hp > 0);
+/** The holder of post `n` in front `front`: a live tank of ours on it (or on its way to it), or undefined. */
+export const holderOf = (front: FrontState, n: number): FrontTank | undefined => front.ours.find(t => t.post === n && t.hp > 0);
 
 /** How many tanks the push still needs (the module's note): its free posts less its tanks still on the road. */
 export function pushNeeded(f: Pick<FrontSpec, 'posts'>, front: FrontState): number {

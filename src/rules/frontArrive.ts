@@ -41,6 +41,8 @@ import { flankCorner, flankStretch } from './frontFlank';
 import { holdOf, isHolding, startOf } from './frontObjective';
 import { isBeyond } from './frontLimit';
 import { takePost } from './frontPush';
+import { leaveForPost } from './frontRefillOurs';
+import { feedPost } from './frontWheel';
 
 export { theirDepth } from './frontFrame';
 
@@ -211,7 +213,7 @@ export function sendPlatoon(s: Battle, b: Balance, f: FrontSpec, front: FrontSta
   if (!a || !road || s.time < front.nextPlatoon - drive) return;
   const last = front.ours[front.ours.length - 1], behind = (last?.along ?? Infinity) - b.column.gap;
   const ahead = aheadOf(a, b.column.speed, s.time - front.nextPlatoon, front.platoons === 0, behind), p = onOurRoad(f, road, 0), hp = b.types[f.ours.type]?.hp ?? 100;
-  const many = a.platoons ?? 1, move = many > 1 ? { move: front.platoons } : {};
+  const many = (front.platoons === 0 ? a.opening : undefined) ?? a.platoons ?? 1, move = many > 1 ? { move: front.platoons } : {};
   for (let n = 0; n < many; n++) {
     for (let j = 0; j < a.tanks; j++) front.ours.push({ id: `p${front.platoons}-${j}`, x: p.x, y: p.y, heading: p.heading, hp, reloadAt: 0, stretch: -1, across: 0, behind: 0, isMoving: true, hurtByOwn: false, along: ahead - (n * a.tanks + j) * b.column.gap, ...move });
     front.platoons++;
@@ -254,6 +256,25 @@ function lineHere(f: FrontSpec, q: Frame, front: FrontState, p: XY): number {
   for (let k = 0; k < f.stretches; k++) if (across >= leftOf(f, k) - ROAD_SIDE_M && across < leftOf(f, k) + f.width + ROAD_SIDE_M) most = Math.max(most, front.line[k]!);
   return most > -Infinity ? most : front.line[end]!;
 }
+
+/** Whether our tank `id` is of a platoon that feeds the wheeling line (src/rules/frontWheel.ts): every `feed`-th after
+ * the opening's. */
+function isFeeding(f: FrontSpec, id: string): boolean {
+  const feed = f.wheel?.feed, a = f.ours.arrive;
+  if (!feed || id[0] !== 'p' || !a) return false;
+  const n = Number(id.slice(1, id.indexOf('-'))) - (a.opening ?? a.platoons ?? 1);
+  return n >= 0 && n % feed === 0;
+}
+
+/** Whether the point `p` lies beyond either side of the strip, more than ROAD_SIDE_M past its end stretch. */
+function isBesideStrip(f: FrontSpec, q: Frame, p: XY): boolean {
+  const across = acrossOf(f, q, p.x, p.y);
+  return across < leftOf(f, 0) - ROAD_SIDE_M || across > leftOf(f, f.stretches) + ROAD_SIDE_M;
+}
+
+/** How far short of our line a tank bound for a held post leaves its road at the latest, m (src/rules/frontRefillOurs.ts):
+ * at the line itself (the road into NW Geisa runs on our line). */
+const REFILL_SHORT_M = 0;
 
 /** How far past a stretch's side our road still runs on it, m (lineHere). */
 const ROAD_SIDE_M = 30;
@@ -335,6 +356,10 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     t.heading = p.heading;
     // (The push's tank keeps to the road to the first free post on its way: src/rules/frontPush.ts.)
     if (takePost(s, f, front, t, oursOn)) continue;
+    // (A platoon that feeds the wheeling line is bound for its post: src/rules/frontWheel.ts.)
+    if (t.post === undefined && isFeeding(f, t.id)) t.post = feedPost(f, front);
+    // (A refill keeps to the road to its held line, then drives along it to its post: src/rules/frontRefillOurs.ts.)
+    if (leaveForPost(s, f, front, t, oursOn, !isBesideStrip(f, q, { x: p.x, y: p.y }) && depth >= lineHere(f, q, front, { x: p.x, y: p.y }) - REFILL_SHORT_M)) continue;
     const skip = t.move === undefined ? 0 : takenByOurs(front, t.move, key), k = front.joins[key] ?? (a?.to === 'thinnest' ? thinnest(f, front, oursOn, theirsOn, skip) : weakest(f, q, front, 1, oursOn, undefined, skip));
     // (Kept to its road past a house no further than its stretch's hold line: src/rules/frontObjective.ts.)
     const line = front.line[k]!, leave = leaveOf(f, front, t.id), isShort = depth < line - leave || (depth < Math.min(line + leave, holdOf(f, k)) && isHouseBetween(b, f, q, p.x, p.y, line, k));
@@ -343,6 +368,9 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     const at = { x: t.x, y: t.y }, isLimitAhead = !!f.limit && isBeyond(f.limit, onOurRoad(f, road, t.along + LIMIT_AHEAD_M).x, ON_ROAD.y);
     if (isShort && !isLimitAhead && t.along < (f.road ?? road).length && depth < lineHere(f, q, front, at) && !isBridgeAhead(f, f.ground?.bridges, at, line, BRIDGE_M)) continue;
     if (!isLimitAhead && t.along < (f.road ?? road).length && isByWater(f.ground?.rivers, at.x, at.y, BRIDGE_M)) continue;
+    // (Coming in from beyond the strip's side, on a schedule that says so, it keeps to its road until it reaches the
+    // strip: GEISA SOUTH's road from Rasdorf runs along our line, level with it, west of the strip.)
+    if (a?.keepRoad && !isLimitAhead && t.along < (f.road ?? road).length && isBesideStrip(f, q, at)) continue;
     front.joins[key] = k;
     Object.assign(t, { along: undefined, reloadAt: s.time });
     joinLine(s, b, f, q, front, t, t, k, true);

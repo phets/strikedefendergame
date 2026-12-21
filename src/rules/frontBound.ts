@@ -227,8 +227,12 @@ function closeGap(s: Battle, f: FrontSpec, front: FrontState, dead: Mover, side:
 export function boundTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: readonly number[], theirsOn: readonly number[], base: number): void {
   closeGaps(s, f, front);
   for (let side = 0; side < 2; side++) for (let k = 0; k < f.stretches; k++) { N[side]![k] = 0; BOUNDING[side]![k] = 0; LAG[side]![k] = 0; DUE[side]![k] = null; DUE_AT[side]![k] = null; }
-  // (A post's tank of the push stands on its post: src/rules/frontPush.ts.)
-  for (const t of front.ours) if (t.hp > 0 && t.stretch >= 0 && t.post === undefined) tend(s, f, q, front, t, t, true, base);
+  // (A post's tank stands on its post, src/rules/frontPush.ts; one on its way to it drives there, src/rules/frontRefillOurs.ts.)
+  for (const t of front.ours) {
+    if (t.hp <= 0 || t.stretch < 0) continue;
+    if (t.post === undefined) tend(s, f, q, front, t, t, true, base);
+    else if (t.path) drive(s, f, q, front, t, t, true, base);
+  }
   for (const v of s.vehicles) if (v.hp > 0 && v.stretch !== undefined && v.at) tend(s, f, q, front, v, v.at, false, base);
   for (let side = 0; side < 2; side++) for (let k = 0; k < f.stretches; k++) {
     const u = DUE[side]![k], n = N[side]![k]!, isFaced = (side ? oursOn[k]! : theirsOn[k]!) > 0;

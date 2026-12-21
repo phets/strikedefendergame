@@ -117,6 +117,8 @@ import { isHeldFront, isHoldWon, watchHold } from './frontReserve';
 import { isTakeHeld, watchTake } from './frontTake';
 import { refillLine } from './frontRefill';
 import { sendPush } from './frontPush';
+import { sendRefills } from './frontRefillOurs';
+import { stepWheel } from './frontWheel';
 import { backOf, borderReach, isBackFrom } from './frontMirror';
 import { heldVehiclesOf } from './frontStand';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
@@ -177,6 +179,11 @@ export interface FrontState {
   /** A front with a push along our road (src/rules/frontPush.ts): how many of its platoons have been sent, and when the
    * next is due (game time, s); absent before the first. */
   pushed?: number; nextPush?: number;
+  /** A front whose held lines are refilled (src/rules/frontRefillOurs.ts): when each post left without a tank of ours
+   * gets its next (game time, s, by post), and how many refills have been sent; absent before the first. */
+  refillAt?: Record<number, number>; refills?: number;
+  /** A front with a wheel (src/rules/frontWheel.ts): how far our wheeling line and his have turned, rad. */
+  wheel?: { ours: number; theirs: number };
   /** A front won by breaking the enemy's push (src/rules/frontCallOff.ts): when he called his attack off (game time,
    * s); absent before, and in every other front. */
   calledOffAt?: number }
@@ -282,9 +289,11 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   moveFront(f, front);
   sendPlatoon(s, b, f, front);
   sendPush(s, b, f, front);
+  sendRefills(s, b, f, front);
   joinFront(s, b, f, q, front, OURS_ON, THEIRS_ON);
   const fan = f.move.fan;
   boundTanks(s, b, f, q, front, OURS_ON, THEIRS_ON, fan && front.formedAt !== undefined && s.time < front.formedAt + fan.for ? fan.speed : f.move.join);
+  stepWheel(s, f, front);
   aimStretches(f, front, OURS_ON, THEIRS_ON);
   fireFront(s, b, f, front, knockOut);
   refillLine(s, b, f, front);

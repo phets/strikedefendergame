@@ -48,7 +48,8 @@ function platoonStart(id: string) {
 }
 
 describe('our platoons come from our own side', () => {
-  it.each(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town'])('%s: start on their road behind our line', id => {
+  // (GEISA SOUTH's road from Rasdorf comes in beside the strip, along our held road line: tests/geisaSouthReinforce.test.ts.)
+  it.each(['geisa-hold', 'geisa-nw', 'geisa-town'])('%s: start on their road behind our line', id => {
     // (Behind the line of the stretch it starts on: GEISA SOUTH's line follows the road, its stretches not level.)
     const { f, depth, at } = platoonStart(id), q = frameOf(f), k = Math.max(0, Math.min(f.stretches - 1, Math.floor((acrossOf(f, q, at.x, at.y) - leftOf(f, 0)) / f.width)));
     expect(depth).toBeLessThan(onStretch(f.ours.at, k) - f.join.leave);
