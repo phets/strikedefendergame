@@ -30,7 +30,7 @@
  *
  * @module
  */
-import { placeAlong, type Route } from './road';
+import { placeAlong, routeOf, type Route } from './road';
 import type { Balance } from './spec';
 import type { Battle } from './state';
 import type { FrontState, FrontTank } from './front';
@@ -41,8 +41,9 @@ import { aheadOf, onOurRoad } from './frontArrive';
  * road, m, the area's frame) and its own platoons' schedule. */
 export interface PushPlan { from: [number, number]; to: [number, number]; arrive: PlatoonPlan }
 
-/** One post of the push: how far along our road, m, and its place and the road's heading there. */
-export interface Post { along: number; x: number; y: number; heading: number }
+/** One post of the push: how far along our road, m, and its place and the road's heading there; or one of a line
+ * held from the start (`held`: its `along` is along its own line, and a tank of ours stands on it at the start). */
+export interface Post { along: number; x: number; y: number; heading: number; held?: true }
 
 /** Where along route `r` it passes nearest the point `p`, m (on its segments). */
 export function alongNearest(r: Route, p: readonly [number, number]): number {
@@ -66,6 +67,19 @@ export function postsOf(p: Pick<PushPlan, 'from' | 'to'>, road: Route, range: nu
   return Array.from({ length: n + 1 }, (_, i) => { const along = a0 + i * step, q = placeAlong(road, along); return { along, x: q.x, y: q.y, heading: q.heading }; });
 }
 
+/** The posts of the lines our side holds from the start (`front.held`: each a line of points, m; the owner,
+ * 2026-12-21, of GEISA SOUTH: "a continuous frontline from the border, along the road to NW geisa, north along the
+ * ulster up to and including the north bridge"): each line cut into equal pieces no longer than a tank's reach
+ * `range` m (spacingOf), a post at each end of each piece, so the posts' zones overlap along the whole line. */
+export function heldPostsOf(lines: readonly (readonly [number, number])[][], range: number): Post[] {
+  const out: Post[] = [];
+  for (const line of lines) {
+    const road = routeOf(line.map(p => [p[0], p[1]] as [number, number])), step = spacingOf(road.length, range), n = Math.round(road.length / (step || 1));
+    for (let i = 0; i <= n; i++) { const q = placeAlong(road, i * step); out.push({ along: i * step, x: q.x, y: q.y, heading: q.heading, held: true }); }
+  }
+  return out;
+}
+
 /** The holder of post `n` in front `front`: a live tank of ours on it, or undefined. */
 const holderOf = (front: FrontState, n: number): FrontTank | undefined => front.ours.find(t => t.post === n && t.hp > 0);
 
@@ -73,7 +87,7 @@ const holderOf = (front: FrontState, n: number): FrontTank | undefined => front.
 export function pushNeeded(f: Pick<FrontSpec, 'posts'>, front: FrontState): number {
   const posts = f.posts ?? [];
   let free = 0, coming = 0;
-  for (let n = 0; n < posts.length; n++) if (!holderOf(front, n)) free++;
+  for (let n = 0; n < posts.length; n++) if (!posts[n]!.held && !holderOf(front, n)) free++;
   for (const t of front.ours) if (t.id[0] === 'q' && t.hp > 0 && t.along !== undefined) coming++;
   return free - coming;
 }
@@ -104,7 +118,7 @@ export function takePost(s: Battle, f: FrontSpec, front: FrontState, t: FrontTan
   if (!posts || t.id[0] !== 'q' || t.along === undefined) return false;
   for (let n = 0; n < posts.length; n++) {
     const post = posts[n]!;
-    if (post.along < t.along - POST_BEHIND_M || holderOf(front, n)) continue;
+    if (post.held || post.along < t.along - POST_BEHIND_M || holderOf(front, n)) continue;
     if (t.along < post.along) return true;
     const q = frameOf(f), across = acrossOf(f, q, post.x, post.y), k = Math.max(0, Math.min(f.stretches - 1, Math.floor((across - leftOf(f, 0)) / f.width)));
     Object.assign(t, { along: undefined, post: n, x: post.x, y: post.y, heading: post.heading, stretch: k, across, depth: depthOf(f, q, post.x, post.y), behind: 0, isMoving: false, reloadAt: s.time });
