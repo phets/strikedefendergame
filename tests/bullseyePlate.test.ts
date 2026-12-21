@@ -13,7 +13,7 @@ import { routeOf } from '../src/rules/road';
 import { vehiclePlace } from '../src/rules/vehicles';
 import { columnsOf } from '../src/game/columns';
 import { guidedSidesOf, strafeSidesOf } from '../src/game/aimView';
-import { runFor } from './support/battle';
+import { runFor, measure } from './support/battle';
 import { LIGHT, PLATE, plateOutline } from '../src/ui/bullseyePlate';
 import { BULLSEYE_RINGS, SPARE, bullseye } from '../src/ui/columnMarks';
 import { mountPickMarks } from '../src/ui/pickMarks';
@@ -102,7 +102,7 @@ describe('the sides the rules give the marks', () => {
     ({ laid: { start, heading, length }, outline: null, target, inS: 5, radius: 20, start, end: start, pass: launch ? { from: launch, to: launch, heading, path: [], hot: [], loss: 0, isDown: false, impactIn: 5, launch } : null });
 
   it('a gun call along the road into the column is a front hit, from behind or across it a side hit; a bomb has no side', () => {
-    const s = battle(), columns = columnsOf(s, B, 5), head = columns[0]!.at(columns[0]!.vehicles[0]!.thenAlong), gun = weaponOf('hog'), id = columns[0]!.vehicles[0]!.id;
+    const s = battle(), columns = columnsOf(s, B, 5, measure(s, B)), head = columns[0]!.at(columns[0]!.vehicles[0]!.thenAlong), gun = weaponOf('hog'), id = columns[0]!.vehicles[0]!.id;
     expect(gun.direct).toBe(true);
     // (Travelling east, head on to a column driving west; travelling west, from behind; travelling north, across.)
     expect(strafeSidesOf(aimOf({ x: head.x - 60, y: head.y }, Math.PI / 2, 120), columns, s, gun)!.get(id)).toBe('front');

@@ -13,7 +13,7 @@ import type { Balance } from '../src/rules/spec';
 import { addToFleet, newBattle, type Battle } from '../src/rules/state';
 import { vehiclePlace } from '../src/rules/vehicles';
 import { previewFriendly, previewPass } from '../src/game/aimForecast';
-import { runFor, straightRoute } from './support/battle';
+import { measure, runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
 const ROWS: NonNullable<Balance['units']> = [
@@ -34,25 +34,28 @@ const idsOf = (f: { hot: { by: { id: string }[] }[] } | null) => [...new Set(f?.
 describe('the aim preview by dead reckoning', () => {
   it('costs a pass over a column on a straight road what the rules forecast', () => {
     const b = table(['t72', 'zsu234', 'sa9']), s = newBattle([straightRoute(6000)], b, 3);
-    runFor(s, b, 30);
-    const hog = aircraft(s, b, 'hog'), lead = vehiclePlace(s, s.vehicles[0]!), at = { x: lead.x - 300, y: lead.y }, to = { x: lead.x - 450, y: lead.y };
-    const rules = forecastPass(s, b, hog, hog.weapon, at, to), shown = previewPass(s, b, hog, hog.weapon, at, to, STILL);
+    runFor(s, b, 29);
+    const seen = measure(s, b), hog = aircraft(s, b, 'hog'), lead = vehiclePlace(s, s.vehicles[0]!), at = { x: lead.x - 300, y: lead.y }, to = { x: lead.x - 450, y: lead.y };
+    const rules = forecastPass(s, b, hog, hog.weapon, at, to), shown = previewPass(s, b, hog, hog.weapon, at, to, seen);
     expect(rules!.loss).toBeGreaterThan(0);
     expect(shown!.loss).toBeCloseTo(rules!.loss, 0);
     expect(shown!.isDown).toBe(rules!.isDown);
     expect(idsOf(shown)).toEqual(idsOf(rules));
     expect(shown!.impactAt).toBeCloseTo(rules!.impactAt, 6);
   });
-  it('counts an anti-aircraft vehicle that drives onto the map during the pass', () => {
+  it('counts an anti-aircraft vehicle that drives onto the map during the pass: standing at its road\'s start, none of its movement seen yet', () => {
     const b = table(['t72', 'zsu234']), s = newBattle([straightRoute(6000)], b, 3);
-    runFor(s, b, 2);
-    const aa = s.vehicles.find(v => v.type === 'zsu234')!;
+    runFor(s, b, 1);
+    const seen = measure(s, b), aa = s.vehicles.find(v => v.type === 'zsu234')!;
     expect(aa.along).toBeLessThan(0);
     const hog = aircraft(s, b, 'hog'), at = { x: 5600, y: 0 }, to = { x: 5450, y: 0 };
-    const rules = forecastPass(s, b, hog, hog.weapon, at, to), shown = previewPass(s, b, hog, hog.weapon, at, to, STILL);
+    const rules = forecastPass(s, b, hog, hog.weapon, at, to), shown = previewPass(s, b, hog, hog.weapon, at, to, seen);
     expect(idsOf(rules)).toContain(aa.id);
     expect(idsOf(shown)).toEqual(idsOf(rules));
-    expect(shown!.loss).toBeCloseTo(rules!.loss, 0);
+    // (No road's heading in the reckoning, the owner's of 2026-12-21: it is reckoned where it comes on, so its fire
+    // differs a little from the rules', which drive it on down its road.)
+    expect(shown!.loss).toBeGreaterThan(0);
+    expect(Math.abs(shown!.loss - rules!.loss)).toBeLessThan(0.15 * rules!.loss);
   });
   it('warns of the hits on our own unit what the rules forecast', () => {
     const b = table([]), s = newBattle([straightRoute(3000)], b, 1);
