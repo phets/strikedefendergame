@@ -121,7 +121,10 @@ async function start(): Promise<void> {
   const area = await loadArea(), battle = newBattle(routesOf(roadGraph(area.roads), balance), balance, 1985);
   // (`?line=1`: two M1s more on the steepest open ground within 700 m of the line (grass or fields 20 m round), one
   // facing up the slope, one across it: their tracks on the ground there.)
-  const isOpen = (x: number, y: number) => [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].every(([dx, dy]) => { const c = area.classAt(x + dx!, y + dy!); return c === LAND.grass || c === LAND.farm; });
+  // (`&openr=<m>`: open that far round instead, on eight spokes, so a close picture of the slope has no wood in it.)
+  const openR = Number(new URLSearchParams(location.search).get('openr') ?? 0);
+  const spokes = openR ? [0.5, 1].flatMap(f => [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.cos((k * Math.PI) / 4) * openR * f, Math.sin((k * Math.PI) / 4) * openR * f])) : [[20, 0], [-20, 0], [0, 20], [0, -20]];
+  const isOpen = (x: number, y: number) => [[0, 0], ...spokes].every(([dx, dy]) => { const c = area.classAt(x + dx!, y + dy!); return c === LAND.grass || c === LAND.farm; });
   const slope = (x: number, y: number) => ({ dx: (area.heightAt(x + 4, y) - area.heightAt(x - 4, y)) / 8, dy: (area.heightAt(x, y + 4) - area.heightAt(x, y - 4)) / 8 });
   let steep = { x: LINE_AT.x, y: LINE_AT.y, g: 0, up: 0 };
   if (LINE) for (let x = LINE_AT.x - 700; x <= LINE_AT.x + 700; x += 10) for (let y = LINE_AT.y - 700; y <= LINE_AT.y + 700; y += 10) {
@@ -324,6 +327,9 @@ async function start(): Promise<void> {
     lineNear: () => Object.assign(camera, { at: { x: LINE_AT.x + 20, y: LINE_AT.y - 10 }, az: Math.PI + 0.6, el: 0.32, dist: 48 }),
     lineLow: () => Object.assign(camera, { at: { x: LINE_AT.x + 40, y: LINE_AT.y }, az: Math.PI / 2, el: 0.06, dist: 30 }),
     lineSlope: () => Object.assign(camera, { at: { x: steep.x, y: steep.y }, az: steep.up + Math.PI / 2, el: 0.5, dist: 70 }),
+    // (The M1 across the slope, from behind and from its side, just past the near grass's reach: its tracks on the ground, hullOnGround.ts.)
+    slopeBehind: () => Object.assign(camera, { at: { x: steep.x + Math.cos(steep.up) * 16, y: steep.y - Math.sin(steep.up) * 16 }, az: steep.up + Math.PI / 2, el: 0.28, dist: 68 }),
+    slopeSide: () => Object.assign(camera, { at: { x: steep.x + Math.cos(steep.up) * 16, y: steep.y - Math.sin(steep.up) * 16 }, az: steep.up, el: 0.14, dist: 66 }),
     lineFoe: () => Object.assign(camera, { at: { x: LINE_AT.x + 20, y: LINE_AT.y - 110 }, az: 0.6, el: 0.32, dist: 48 }),
     lineSide: () => Object.assign(camera, { at: { x: LINE_AT.x, y: LINE_AT.y - 60 }, az: Math.PI / 2 + 0.25, el: 0.35, dist: 200 }),
     line424: () => Object.assign(camera, { at: { x: LINE_AT.x, y: LINE_AT.y - 60 }, az: Math.PI + 0.35, el: Math.PI / 4, dist: 424 }),
