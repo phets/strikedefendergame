@@ -51,7 +51,7 @@ export function hullMatrix(m: THREE.Matrix4, x: number, y: number, heading: numb
 
 /** How quickly a drawn hull's tilt follows the ground's, s (the time constant): a hull rocks over a crest instead of
  * snapping, and a ground's faceting does not jitter it. */
-export const TILT_LAG = 0.12;
+const TILT_LAG = 0.12;
 
 /** `held` eased toward `target` over `dt` s (TILT_LAG), its height taken at once (a hull never sinks into a rise while
  * it settles); a first sight, a jump back in time or a long gap takes the target whole. */
