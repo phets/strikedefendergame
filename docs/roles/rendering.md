@@ -73,6 +73,14 @@ This game is WebGPU (HOUSE-RULES 0).
   square over the far water at rungs 0 and 1. Now an effect drawn without depth writes nothing there (`writesNormal`).
   A new effect material only needs `transparent: true, depthWrite: false`. Shots that judge GTAO must run at rung 0:
   rung 4, the shot tools' usual default, has no GTAO.
+- **The far trees' stand-ins show their tree from the camera's elevation** (`look/tree-upright`; the owner, 2026-12-21:
+  "trees ... change orientation as the camera changes inclination"): a stand-in is a quad turned full to the camera
+  (forest.ts, G1), its up the world's up as the camera sees it. With one picture from the side, a far tree seen from
+  above lay on the ground at its whole height, its trunk pointing away from the spot under the camera, and swung as the
+  camera tilted. Now each tree is pictured from five elevations (`standInFrames.ts`, one texture, the frames stacked),
+  the two either side of the camera's blended; the frames are chosen in the vertex stage and handed on whole. The
+  shadow pass still uses the level frame. Pinned in `tests/render/standInFrames.test.ts`; shots:
+  `node tools/treeTiltShots.mjs <look file> <out>` (`TILT_HOLD="e,n,h"` holds the camera and tilts it).
 - **Device loss:** "Instance dropped in popErrorScope" is a known flake of the headless GPU check. Rerun once
   before you dig.
 - **The profiling scene** (`profile-1`; the owner, 2026-12-10: "A dedicated mission with lots and lots of units and
