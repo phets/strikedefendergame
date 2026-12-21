@@ -126,6 +126,20 @@ describe('the marks a frame adds', () => {
     expect(r.drawn.filter(d => d.kind === 'arc')).toHaveLength(1);
   });
 
+  it('a compact call on the tail of a long column draws its ghosts, its head hundreds of metres on (the owner: "sometimes they\'re not drawn")', () => {
+    // (Ten vehicles 45 m apart driving west, 60 m on at T; a call of no length, NEAR's least, on the last one's ghost, the
+    // head's 405 m from it.)
+    const vehicles = Array.from({ length: 10 }, (_, k) => { const now = { x: 2100 + k * 45, y: 100, heading: 1.5 * Math.PI }; return { id: `v${k}`, type: 't72', kind: null, along: 1000 - k * 45, thenAlong: 1060 - k * 45, isAtEnd: false, now, then: { ...now, x: now.x - 60 } }; });
+    const col = { id: 'c', at: () => vehicles[0]!.now, length: 3000, isStopped: false, vehicles }, tail = vehicles[9]!.then;
+    const aim = { inside: (p: { x: number; y: number }) => Math.hypot(p.x - tail.x, p.y - tail.y) < 30, centre: tail, length: 0, inS: 10 }, r = markRecorder(), marker = createColumnMarker();
+    for (const now of [0, 500, 1000]) { r.layer.begin(); marker.draw(r.layer, view, [col], aim, inks, now); }
+    expect(r.drawn.filter(d => d.kind === 'arc').length).toBeGreaterThan(0);
+    // (Far from every vehicle: no ghost.)
+    const far = { ...aim, centre: { x: tail.x + 2000, y: tail.y }, inside: () => false }, q = markRecorder(), other = createColumnMarker();
+    for (const now of [0, 500, 1000]) { q.layer.begin(); other.draw(q.layer, view, [col], far, inks, now); }
+    expect(q.drawn.filter(d => d.kind === 'arc')).toEqual([]);
+  });
+
   it("past the layer's ground (an entry far from the patch) each circle the ground's circle inked on the screen", () => {
     expect(isOnGround({ x0: 0, y0: 0, size: 100 }, { x: 50, y: 50 }, 10)).toBe(true);
     expect(isOnGround({ x0: 0, y0: 0, size: 100 }, { x: 95, y: 50 }, 10)).toBe(false);

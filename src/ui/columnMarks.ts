@@ -146,10 +146,12 @@ const inkOf = (v: ColumnVehicle, k: ColumnInks) => (v.kind === 'gun' ? k.gun : v
 /** A ground point with its height. */
 const lift = (c: ColumnContext, p: XY) => ({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) });
 
-/** Whether the column's head will be within NEAR of the call. */
+/** Whether any of the column's vehicles will be within NEAR of the call. Not only its head: a compact call (a gun's
+ * salvo, NEAR.least) on the middle or the tail of a long column, its head hundreds of metres on, drew no ghost at all
+ * (the owner, 2026-12-21: "sometimes they're not drawn"). */
 function isNear(column: Column, aim: ColumnAim): boolean {
-  const head = column.vehicles[0]!.then;
-  return Math.hypot(head.x - aim.centre.x, head.y - aim.centre.y) <= Math.max(NEAR.least, NEAR.lengths * aim.length);
+  const reach = Math.max(NEAR.least, NEAR.lengths * aim.length);
+  return column.vehicles.some(v => Math.hypot(v.then.x - aim.centre.x, v.then.y - aim.centre.y) <= reach);
 }
 
 /** The stop square's half size on the ground, px. */

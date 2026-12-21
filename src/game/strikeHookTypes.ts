@@ -157,6 +157,8 @@ export interface StrikeHook {
   stageSmoke(x: number, y: number, radius: number, s: number): void;
   /** The world's marks last sent: how many of each kind (the marks' checks). */
   markKinds(): Record<string, number>;
+  /** How full the marks' layer was last frame: its shapes' room left, its tiles' lists' entries used, and their room. */
+  marksUse(): { left: number; listUsed: number; listRoom: number } | null;
   /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
    * screen; our units placed. */
   lookAtSpot(id: string, dist?: number): void;
