@@ -277,7 +277,8 @@
           "shape": "strafe",
           "count": 30,
           "length": 150,
-          "width": 12
+          "width": 12,
+          "rockets": 0
         },
         "toImpact": 5,
         "scatter": 4,

@@ -116,10 +116,12 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
 
   /** A new strike's hits (all burst in one step): what struck, rippled down their line; a carpet drawn as a wall. */
   const add = (group: BurstPose[], starts: readonly { x: number; y: number }[]) => {
-    const kind = kindOf(group[0]!.radius, group.length);
+    // (A strafe's rockets each a missile's blast, not the gun's dirt: src/rules/pattern.ts rocketsOf.)
+    const isRockets = !!group[0]!.isRocket, kind = isRockets ? 'missile' : kindOf(group[0]!.radius, group.length);
     const mx = group.reduce((a, b) => a + b.x, 0) / group.length, my = group.reduce((a, b) => a + b.y, 0) / group.length;
-    // (A gun's hits walk away from the aircraft: from the end nearest its line's start, gunFire.ts's, when one is near.)
-    const start = kind === 'gun' ? starts.find(q => Math.hypot(q.x - mx, q.y - my) < 600) : undefined;
+    // (A gun's hits and its rockets walk away from the aircraft: from the end nearest its line's start, gunFire.ts's,
+    // when one is near.)
+    const start = kind === 'gun' || isRockets ? starts.find(q => Math.hypot(q.x - mx, q.y - my) < 600) : undefined;
     const end = start ? group.reduce((a, b) => (Math.hypot(b.x - start.x, b.y - start.y) < Math.hypot(a.x - start.x, a.y - start.y) ? b : a))
       : group.reduce((a, b) => (Math.hypot(b.x - mx, b.y - my) > Math.hypot(a.x - mx, a.y - my) ? b : a));
     let hits: { x: number; y: number }[] = [...group].sort((a, b) => Math.hypot(a.x - end.x, a.y - end.y) - Math.hypot(b.x - end.x, b.y - end.y));
@@ -323,8 +325,9 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
       // New hits since the last frame (the landed hits' end: no key built nor kept for each hit every frame, which was
       // most of the garbage left in a busy minute's old space, tools/busyMinute.mjs), by their strike.
       if (landed.length > taken) {
-        const byStep = new Map<number, BurstPose[]>();
-        for (let k = taken; k < landed.length; k++) { const h = landed[k]!; if (time - h.t < KEEP_S) byStep.set(h.t, [...(byStep.get(h.t) ?? []), h]); }
+        // (A strafe's rockets apart from its gun's hits of the same step.)
+        const byStep = new Map<string, BurstPose[]>();
+        for (let k = taken; k < landed.length; k++) { const h = landed[k]!, key = `${h.t}${h.isRocket ? 'r' : ''}`; if (time - h.t < KEEP_S) byStep.set(key, [...(byStep.get(key) ?? []), h]); }
         taken = landed.length;
         for (const g of byStep.values()) add(g, gunStarts);
       }

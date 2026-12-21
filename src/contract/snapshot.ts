@@ -31,8 +31,9 @@ export interface UnitPose {
   side?: 'ours' | 'theirs';
 }
 
-/** A burst as the picture is handed it: where, when (game time, s), and its area's true radius, m. */
-export interface BurstPose { x: number; y: number; z: number; t: number; radius: number }
+/** A burst as the picture is handed it: where, when (game time, s), and its area's true radius, m; `isRocket` a
+ * strafe's rocket (src/rules/pattern.ts rocketsOf: drawn as a rocket's blast, not the gun's dirt). */
+export interface BurstPose { x: number; y: number; z: number; t: number; radius: number; isRocket?: boolean }
 
 /** An aircraft as the picture is handed it: where (m; z its true height above sea level), its heading (rad, clockwise
  * from north), the ground under it (m), its hit points left as a share. */
@@ -53,8 +54,9 @@ export interface AircraftPose { id: string; x: number; y: number; z: number; gro
    * agreed with the sound expert, 2026-11-27, so the picture's muzzle fire and the gun's sound start together). */
   gunOpensAt?: number;
   /** A gun's line on the ground while its strike is due: from its first hit to its last (z the ground's height, m),
-   * and when the first lands, game s (the picture's tracers run to it: src/render/units/gunFire.ts). */
-  gun?: { from: Xyz; to: Xyz; at: number } }
+   * and when the first lands, game s (the picture's tracers run to it: src/render/units/gunFire.ts); and its rockets'
+   * hits, if it fires any with the gun (src/rules/pattern.ts rocketsOf), from the line's start on. */
+  gun?: { from: Xyz; to: Xyz; at: number; rockets?: readonly Xyz[] } }
 
 /** A house the enemy holds (a nest): its outline's box (middle, half sizes, the cos and sin of its turn: markLayer's
  * boxOf), its ground and its roof's height (m above sea level), and where its carrier is now (the rules' frame), or

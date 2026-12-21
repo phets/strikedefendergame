@@ -68,8 +68,9 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
 interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }
-/** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
-interface Burst { x: number; y: number; t: number; radius: number }
+/** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it);
+ * `isRocket` a rocket's of a strafe (src/rules/pattern.ts rocketsOf: the picture draws it as one). */
+interface Burst { x: number; y: number; t: number; radius: number; isRocket?: boolean }
 /** A guided missile due to be launched (when its flight reaches its launch point, if it is still flying), or in the air:
  * its asset and weapon, its target, its flight, when it is launched, and where it is (m; z its height above the ground)
  * once launched. */

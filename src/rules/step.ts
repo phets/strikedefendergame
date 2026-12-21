@@ -6,7 +6,7 @@
  * @module
  */
 import { STEP } from './clock';
-import type { XY } from './pattern';
+import { rocketsOf, type XY } from './pattern';
 import { dismountSquads } from './dismount';
 import { setOffSmoke } from './smoke';
 import { collapseHouses, groundFire, hurtUnits, isFree, isHeld, queueMoves, roadsOf } from './ground';
@@ -84,7 +84,9 @@ export function stepBattle(s: Battle, b: Balance): void {
   if (downed.size) s.fleet = s.fleet.filter(a => !a.pass || (s.airHp[a.id] ?? 0) > 0);
   for (const k of s.strikes.filter(q => q.at <= s.time)) {
     const w = weaponOfAsset(s, k.asset);
-    k.impacts.forEach(p => { applyBurst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1, w.blast, w.direct ? k.laid.heading : undefined); });
+    // (A strafe's last hits are its rockets, if it has any: src/rules/pattern.ts rocketsOf.)
+    const firstRocket = k.impacts.length - rocketsOf(w.pattern);
+    k.impacts.forEach((p, j) => { applyBurst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1, w.blast, w.direct ? k.laid.heading : undefined, j >= firstRocket); });
   }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
@@ -220,8 +222,8 @@ function fireAa(s: Battle, b: Balance): void {
  * One rule for what is seen and what happens: the mark drawn for the hit is its area at its true size, so a mark that
  * touches a vehicle means that vehicle was hurt. A direct hit (`travel`: its heading, rad) into a vehicle's side or rear
  * does the table's side share of its damage (src/rules/armour.ts). */
-function applyBurst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string, structure: number, blast?: readonly BlastRing[], travel?: number): void {
-  s.bursts.push({ x: p.x, y: p.y, t: s.time, radius });
+function applyBurst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string, structure: number, blast?: readonly BlastRing[], travel?: number, isRocket = false): void {
+  s.bursts.push({ x: p.x, y: p.y, t: s.time, radius, ...(isRocket ? { isRocket } : {}) });
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0) continue;
     const at = vehiclePlace(s, v), gap = Math.max(0, Math.hypot(at.x - p.x, at.y - p.y) - body);

@@ -8,7 +8,9 @@
  * @module
  */
 import { flightPose, isInBand, type Flight } from '../rules/air';
+import { rocketsOf } from '../rules/pattern';
 import { modelOf } from '../rules/shop';
+import { weaponOfAsset } from '../rules/step';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
 import type { Battle, Fall } from '../rules/state';
 import type { AircraftPose } from '../contract/snapshot';
@@ -30,7 +32,9 @@ function gunLineOf(s: Battle, f: Flight, heightAt: (x: number, y: number) => num
   if (!k || !k.impacts.length || passLookOf(s, f) !== 'dive') return undefined;
   const along = (p: { x: number; y: number }) => Math.sin(f.heading) * p.x + Math.cos(f.heading) * p.y;
   const a = k.impacts.reduce((m, p) => (along(p) < along(m) ? p : m)), b = k.impacts.reduce((m, p) => (along(p) > along(m) ? p : m));
-  return { from: { x: a.x, y: a.y, z: heightAt(a.x, a.y) }, to: { x: b.x, y: b.y, z: heightAt(b.x, b.y) }, at: k.at };
+  // (Its rockets: the strike's last hits, src/rules/pattern.ts rocketsOf, nearest the line's start first.)
+  const n = rocketsOf(weaponOfAsset(s, k.asset).pattern), rockets = k.impacts.slice(k.impacts.length - n).sort((p, q) => along(p) - along(q)).map(p => ({ x: p.x, y: p.y, z: heightAt(p.x, p.y) }));
+  return { from: { x: a.x, y: a.y, z: heightAt(a.x, a.y) }, to: { x: b.x, y: b.y, z: heightAt(b.x, b.y) }, at: k.at, ...(n ? { rockets } : {}) };
 }
 
 /** An aircraft on its pass at battle `s`'s time, as the picture draws it (src/game/drawnPass.ts: the rules' path, or a
