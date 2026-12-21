@@ -85,7 +85,10 @@ export interface FrontPlan {
     /** `mirror`: at the start his line keeps as far beyond the border as ours stands short of it (src/rules/frontMirror.ts). */
     back?: 'mirror';
     /** The line kept full: each tank lost replaced by one driving up a road (src/rules/frontRefill.ts). */
-    refill?: RefillPlan };
+    refill?: RefillPlan;
+    /** Lines he holds from the start beyond the strip, a vehicle of his on a post every so often along each
+     * (src/rules/frontStand.ts; posts as ours, src/rules/frontPush.ts heldPostsOf). */
+    held?: [number, number][][] };
   /** The enemy's reserve, parked in view behind his line (src/rules/frontReserve.ts): his columns are taken from it,
    * and the mission is won by holding until it is spent. Never in a meeting. In a mission in acts it feeds every
    * act's columns until it is spent, and the last act's advance wins, not the hold. */
@@ -122,6 +125,9 @@ export interface FrontPlan {
   /** `border`: the mission is lost once the enemy's line stands across the area's border on a stretch that holds it
    * (src/rules/frontObjective.ts isBorderCrossed), as well as when the hold runs out. */
   lose?: 'border';
+  /** A point we keep (src/rules/frontStand.ts isKeepLost): the mission is lost once none of ours stands within
+   * `radius` m of `at` and one of his does. */
+  keep?: { at: [number, number]; radius: number };
   /** The limit of advance (src/rules/frontLimit.ts): the outline of the ground our side never enters, m. A rule
    * only, never drawn. Absent: no limit. */
   limit?: [number, number][];
@@ -191,6 +197,8 @@ export interface FrontSpec extends FrontPlan, FrontRules {
   /** The push's posts on our road (src/rules/frontPush.ts postsOf): made once at the battle's start from the road and
    * the tanks' reach, never from the file. Absent on a front without a push. */
   posts?: Post[];
+  /** His held lines' posts (src/rules/frontStand.ts): made once at the battle's start, never from the file. */
+  theirPosts?: Post[];
   /** A mission in acts: its acts in order (src/rules/front.ts changeAct). Never in an act's own `spec`. */
   acts?: FrontAct[];
 }

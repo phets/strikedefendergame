@@ -73,6 +73,23 @@ for the last to leave took up to four minutes more). The controller says `called
 and, 16 s before the win, `attackOver` ("It looks like the assault is over. Well done, the border is safe."): the owner's own recordings, placeholders (manifest `placeholder`,
 generate.mjs makes them again over his). Tests: tests/frontCallOff.test.ts.
 
+## Current state (2026-12-21): GEISA SOUTH's river front, bridge assault and south-west border
+
+The owner: "also red should be along the ulster going north, on the eastern bank. Red should send reinforcements to
+try to retake the northern bridge. the frontline with red and blue should also continue along the border going south
+west." (src/rules/frontStand.ts)
+- `front.theirs.held`: his held lines, a vehicle (`r<n>`, `stand: 'post'`, no stretch) on each post: the Ulster's east
+  bank 45 m off the water (mirroring our west-bank posts), ending out of reach of our bridgehead; and the fence
+  south-west to the table's edge, 141 m off it. Our `front.held` gets the twin on our side (141 m: the two lines'
+  zones meet on the fence, just out of each other's reach). Uses the border as #753 put it on the fence.
+- Wave `assault` (two rows, sent with the town's flank columns): drives its whole road (to position `north-bridge`,
+  up the B278 on the east bank) and stands and fights at its end (`stand: 'assault'`). Standing vehicles fire at our
+  nearest tank in reach; our posts fire at them.
+- `front.keep` (the bridge's far end, 90 m): none of ours there and one of his = the mission lost at once (step.ts
+  wearHolds, like BORDER's crossing). Cues: OBJ BRIDGE / HOLD and a red chevron train up the east bank.
+- Bots: careful 557 s, greedy 678, liner 507, caller 557, aaFirst 573 (all won; 503-507 before); idle lost 264 s
+  (318 before). None lost the bridge. Tests: tests/geisaSouthRiver.test.ts. Shots: docs/shots/m3-river/.
+
 ## Current state (2026-12-21): GEISA SOUTH starts on the line ULSTER left
 
 The owner: "At the start of mission 3, there should be a continuous frontline line from the border, along the road to

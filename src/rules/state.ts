@@ -50,6 +50,9 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   /** One of the enemy's tanks that stand round the end of our line on the front's open flank
    * (src/rules/frontFlank.ts): its place is beyond the strip's side, and it faces into the strip. */
   flank?: true;
+  /** One of the enemy's that stands off the strip (src/rules/frontStand.ts): on a post of his held lines, or at its
+   * assault column's road's end. It belongs to no stretch. */
+  stand?: 'post' | 'assault';
   /** One of the tanks sent to fill the enemy's line (src/rules/frontRefill.ts): the stretch it fills (it chooses
    * nothing on its way). */
   refill?: number;
@@ -235,6 +238,10 @@ export const isCounter = (w: WavesSpec, n: number): boolean => !!w.counter?.[w.l
 /** Whether wave `n` (from 0) is a flank column (a mission's `flank`: it comes in by the front's open flank,
  * src/rules/frontFlank.ts), by its row as `isTogether`. */
 export const isFlank = (w: WavesSpec, n: number): boolean => !!w.flank?.[w.last === undefined ? waveRow(w, n, w.flank.length) : n];
+
+/** Whether wave `n` (from 0) is an assault column (a mission's `assault`: it drives its whole road and stands at its
+ * end, src/rules/frontStand.ts), by its row as `isTogether`. */
+export const isAssault = (w: WavesSpec, n: number): boolean => !!w.assault?.[w.last === undefined ? waveRow(w, n, w.assault.length) : n];
 
 /** The stretches wave `n` (from 0) may join on a front, a bit a stretch (a mission's `stretches`, by its row as
  * `isTogether`): every one when it names none. */

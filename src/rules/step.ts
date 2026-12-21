@@ -24,6 +24,7 @@ import { hurtOurs } from './frontFire';
 import { hasReserve, sendReserve } from './frontReserve';
 import { isWaveCut } from './frontSources';
 import { isBorderCrossed } from './frontObjective';
+import { isKeepLost } from './frontStand';
 import { noteFence, watchFence } from './fence';
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
@@ -124,6 +125,8 @@ function wearHolds(s: Battle, b: Balance): void {
     let here = !k && s.front ? frontInside(s) : 0;
     // (A front lost at the border: the enemy's line across it ends the hold at once, src/rules/frontObjective.ts.)
     if (!k && s.front && b.front?.lose === 'border' && isBorderCrossed(s)) s.holds[0] = 0;
+    // (A point the front keeps taken by the enemy ends it at once too: src/rules/frontStand.ts.)
+    if (!k && s.front && b.front?.keep && isKeepLost(s, b.front)) s.holds[0] = 0;
     if (!s.front) for (const v of s.vehicles) {
       if (v.hp <= 0 || v.along < 0 || v.at || (s.routes[v.route]!.to ?? 0) !== k) continue;
       const p = vehiclePlace(s, v);

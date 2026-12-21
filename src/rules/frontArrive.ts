@@ -30,7 +30,8 @@ import type { XY } from './pattern';
 import { placeAlong, routeOf, type Route } from './road';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import type { Balance } from './spec';
-import { isCounter, isFlank, isTogether, sectorOf, type Battle, type Vehicle } from './state';
+import { isAssault, isCounter, isFlank, isTogether, sectorOf, type Battle, type Vehicle } from './state';
+import { standAtEnd } from './frontStand';
 import type { FrontState } from './front';
 import { acrossOf, standOffOf, bendAt, depthOf, frameOf, gapToPoint, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec, type PlatoonPlan } from './frontFrame';
 import { joinLine } from './frontBound';
@@ -303,6 +304,8 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     // border.)
     const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`, isEnd = v.along >= s.routes[v.route]!.length - 1;
     if (isFlanking(s, f, front, v.wave)) { joinFlank(s, b, f, q, front, v, p, theirsOn); continue; }
+    // (An assault column drives its whole road and stands at its end: src/rules/frontStand.ts.)
+    if (s.cfg.waves && isAssault(s.cfg.waves, v.wave)) { if (isEnd) standAtEnd(s, v); continue; }
     let k = v.refill ?? front.joins[key];
     if (k === undefined) {
       const isSeeking = !!s.cfg.waves && isCounter(s.cfg.waves, v.wave), isAimed = isSeeking && findShoulder(f, q, front, oursOn);

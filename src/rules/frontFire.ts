@@ -13,6 +13,7 @@ import type { FrontSpec } from './frontFrame';
 import { STEP } from './clock';
 import { keyOf, noise } from './frontGround';
 import { placeAlong } from './road';
+import { standTarget } from './frontStand';
 
 /** How long a line's shot is kept for the picture, s (as our units': src/rules/ground.ts). */
 const SHOT_S = 8;
@@ -90,6 +91,16 @@ export function fireFront(s: Battle, b: Balance, f: FrontSpec, front: FrontState
     s.unitShots.push({ unit: t.id, target: target.id, t: s.time, side: 'ours', from: { x: t.x, y: t.y }, to: { x: at.x, y: at.y } });
   }
   for (const v of s.vehicles) {
+    // (One of his that stands off the strip fires at the nearest of ours in reach: src/rules/frontStand.ts.)
+    if (v.stand && v.hp > 0 && v.at && s.time >= v.reloadAt && b.types[v.type]?.ground) {
+      const target = standTarget(s, v, range);
+      if (!target) { v.reloadAt = s.time + LOOK_S; continue; }
+      v.reloadAt = s.time + reloadOf(v.id);
+      v.aim = Math.atan2(target.x - v.at.x, target.y - v.at.y);
+      (hits ??= []).push({ ours: target, damage: damage * shareOf(b, f, target.isMoving, target.heading, target.x, target.y, v.at.x, v.at.y), by: v.id });
+      s.unitShots.push({ unit: v.id, target: target.id, t: s.time, side: 'theirs', from: { x: v.at.x, y: v.at.y }, to: { x: target.x, y: target.y } });
+      continue;
+    }
     if (v.hp <= 0 || v.stretch === undefined || !v.at || s.time < v.reloadAt || !b.types[v.type]?.ground) continue;
     const into = THEIRS_AT[v.stretch]!, beside = THEIRS_INTO[v.stretch]!, at = v.at;
     let target: FrontTank | null = null, least = Infinity, near = Infinity, flank: FrontTank | null = null, flankAt = Infinity;
@@ -125,8 +136,9 @@ export function fireFront(s: Battle, b: Balance, f: FrontSpec, front: FrontState
 function roadTarget(s: Battle, t: FrontTank, range: number): Vehicle | null {
   let best: Vehicle | null = null, least = range;
   for (const v of s.vehicles) {
-    if (v.hp <= 0 || v.at || v.along < 0) continue;
-    const p = placeAlong(s.routes[v.route]!, v.along), d = Math.hypot(p.x - t.x, p.y - t.y);
+    // (On its road, or one of his that stands off the strip: src/rules/frontStand.ts.)
+    if (v.hp <= 0 || (v.at ? !v.stand : v.along < 0)) continue;
+    const p = v.at ?? placeAlong(s.routes[v.route]!, v.along), d = Math.hypot(p.x - t.x, p.y - t.y);
     if (d <= least) { best = v; least = d; }
   }
   return best;
