@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BORDER_VERSION, clipLines, crossingsOf, type BorderFile } from '../tools/bake/border';
+import { BORDER_VERSION, alongFence, chainsOf, clipLines, crossingsOf, eased, type BorderFile } from '../tools/bake/border';
 
 describe('the 1985 border', () => {
   it('finds where each road crosses the line, the one by a checkpoint open (and its other carriageway), the rest cut', () => {
@@ -24,6 +24,34 @@ describe('the 1985 border', () => {
   it('cuts a line to the box, running it on to the edge at each end', () => {
     expect(clipLines([[[-20, 0], [-5, 0], [5, 0], [20, 0], [40, 0]]], -10, -10, 10, 10)).toEqual([[[-10, 0], [-5, 0], [5, 0], [10, 0]]]);
     expect(clipLines([[[50, 0], [60, 0]]], -10, -10, 10, 10)).toEqual([]);
+  });
+
+  it('joins lines end to end, either way round', () => {
+    expect(chainsOf([[[10, 0], [20, 0]], [[0, 0], [10, 0]], [[30, 0], [20, 0]], [[0, 50], [0, 60]]])).toEqual([[[0, 0], [10, 0], [20, 0], [30, 0]], [[0, 50], [0, 60]]]);
+  });
+
+  it("takes the fence's course between where its ends meet the line (the parcels' zigzag left out), either way round", () => {
+    const zigzag: [number, number][] = [[0, -500], [0, 0], [60, 50], [-60, 100], [60, 150], [-60, 200], [0, 300], [0, 800]];
+    const fence: [number, number][] = [[20, 0], [20, 100], [20, 300]];
+    for (const f of [fence, fence.slice().reverse()]) expect(alongFence(zigzag, f, 0)).toEqual([[0, -500], [0, 0], [20, 0], [20, 300], [0, 300], [0, 800]]);
+    // (No fence near: the line alone.)
+    expect(alongFence(zigzag, [[5000, 0], [5000, 300]], 0)).toEqual(zigzag);
+  });
+
+  it("eases the parcels' small steps off, its ends kept, a straight line left straight", () => {
+    const steps: [number, number][] = [[0, 0], [0, 100], [30, 100], [30, 140], [0, 140], [0, 300]];
+    const e = eased(steps, 100);
+    expect(e[0]).toEqual([0, 0]); expect(e[e.length - 1]).toEqual([0, 300]);
+    expect(Math.max(...e.map(p => p[0]))).toBeLessThan(25);
+    expect(eased([[0, 0], [0, 50], [0, 100]], 100)).toEqual([[0, 0], [0, 100]]);
+  });
+
+  it("pointalpha-1985's line runs on the fence between Rasdorf and Geisa (the border kit's foot), the map's boundary kept", () => {
+    const b = JSON.parse(readFileSync('areas/pointalpha-1985/border.json', 'utf8')) as BorderFile;
+    const foot = (JSON.parse(readFileSync('assets/props/border/geisa_course.json', 'utf8')) as { foot: [number, number][] }).foot;
+    const near = (p: readonly number[], l: readonly (readonly number[])[]) => Math.min(...l.slice(1).map((q, i) => { const a = l[i]!, dx = q[0]! - a[0]!, dy = q[1]! - a[1]!, t = Math.max(0, Math.min(1, ((p[0]! - a[0]!) * dx + (p[1]! - a[1]!) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0]! + dx * t - p[0]!, a[1]! + dy * t - p[1]!); }));
+    for (const p of foot.filter((_, i) => i % 20 === 0)) expect(near(p, b.lines.flat().length ? b.lines[0]! : [])).toBeLessThan(1);
+    expect(b.state?.length).toBeGreaterThan(0);
   });
 
   for (const area of ['pointalpha-1985', 'harz-1985', 'luebeck-1985']) {
