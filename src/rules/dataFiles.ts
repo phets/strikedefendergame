@@ -235,13 +235,19 @@ function checkMissionFront(out: Problems, v: unknown): void {
 
 /** Notes the problems of a front's limit of advance (`limit`, optional; src/rules/frontLimit.ts: an outline of three
  * points or more) and of its push along our road (`push`, optional; src/rules/frontPush.ts: its start and end, and its
- * platoons, which need our road's entry). */
+ * platoons, which need our road's entry); and of the lines it holds from the start (`held`, optional; frontPush.ts
+ * heldPostsOf: two points or more each). */
 function checkLimitAndPush(out: Problems, f: Record<string, unknown>): void {
   if (f.limit !== undefined) {
     const pts = checkArray(out, 'front.limit', f.limit);
     if (pts.length < 3) out.push('front.limit: an outline of three points or more');
     pts.forEach((p, k) => checkPoint(out, `front.limit[${k}]`, p));
   }
+  checkArray(out, 'front.held', f.held, true).forEach((line, k) => {
+    const pts = checkArray(out, `front.held[${k}]`, line);
+    if (pts.length < 2) out.push(`front.held[${k}]: a line of two points or more`);
+    pts.forEach((p, j) => checkPoint(out, `front.held[${k}][${j}]`, p));
+  });
   const push = checkObject(out, 'front.push', f.push, true);
   if (!push) return;
   for (const k of ['from', 'to']) checkPoint(out, `front.push.${k}`, push[k]);

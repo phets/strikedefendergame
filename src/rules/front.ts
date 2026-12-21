@@ -119,7 +119,7 @@ import { refillLine } from './frontRefill';
 import { sendPush } from './frontPush';
 import { backOf, borderReach, isBackFrom } from './frontMirror';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
-import { apartOf, frameOf, standOffOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { acrossOf, apartOf, depthOf, frameOf, standOffOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
 export { turnOf } from './frontArrive';
@@ -220,6 +220,12 @@ export function newFront(b: Balance, routes: readonly Route[], seed = 0): { fron
       front.ours.push({ id, x: p.x, y: p.y, heading: q.heading, hp: b.types[f.ours.type]?.hp ?? 100, reloadAt: firstShot(f, k, j, ours, true), stretch: k, across, depth, behind: 0, isMoving: false, hurtByOwn: false });
     }
   }
+  // (The lines we hold from the start beyond the strip: a tank on each of their posts, src/rules/frontPush.ts.)
+  f.posts?.forEach((p, n) => {
+    if (!p.held) return;
+    const across = acrossOf(f, q, p.x, p.y), k = Math.max(0, Math.min(f.stretches - 1, Math.floor((across - leftOf(f, 0)) / f.width)));
+    front.ours.push({ id: `h${n}`, x: p.x, y: p.y, heading: q.heading, hp: b.types[f.ours.type]?.hp ?? 100, reloadAt: 0, stretch: k, across, depth: depthOf(f, q, p.x, p.y), behind: 0, isMoving: false, hurtByOwn: false, post: n });
+  });
   clearTaken();
   // (His line kept as far beyond the border as ours stands short of it: src/rules/frontMirror.ts.)
   // (His zone, a circle of half his reach, src/ui/frontZones.ts, stops on the border.)

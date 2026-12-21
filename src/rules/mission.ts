@@ -34,7 +34,7 @@ import { heldCells, holdsOf, type ObjectivePlan } from './frontObjective';
 import { landOf, type ActGround, type FrontAct, type FrontPlan, type FrontRules, type PlatoonPlan } from './frontFrame';
 import { ourRoadOf } from './frontArrive';
 import { limitCells, limitsOf } from './frontLimit';
-import { postsOf } from './frontPush';
+import { heldPostsOf, postsOf } from './frontPush';
 import type { ObjectivesPlan } from './objectives';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
@@ -270,7 +270,8 @@ export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void 
   const limits = b.front ? limitsOf(b.front) : undefined, beyond = b.front?.ground ? limitCells(b.front, b.front.ground) : undefined;
   if (limits) b.front!.limits = limits;
   if (beyond) b.front!.ground!.limit = beyond;
-  if (b.front?.push && b.front.road) b.front.posts = postsOf(b.front.push, b.front.road, b.front.fire.range);
+  const posts = b.front ? [...(b.front.push && b.front.road ? postsOf(b.front.push, b.front.road, b.front.fire.range) : []), ...heldPostsOf(b.front.held ?? [], b.front.fire.range)] : [];
+  if (posts.length) b.front!.posts = posts;
   // (Each act reads the same ground, road and hold lines as the mission; an act with its own objective, its own hold
   // lines and the ground's cells past them.)
   for (const act of b.front?.acts ?? []) if (act.spec) {

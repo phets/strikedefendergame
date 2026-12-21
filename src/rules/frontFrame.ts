@@ -127,6 +127,10 @@ export interface FrontPlan {
   limit?: [number, number][];
   /** A push along our road (src/rules/frontPush.ts): its start and end on the road, and its own platoons. */
   push?: PushPlan;
+  /** Lines our side holds from the start, beyond the strip (src/rules/frontPush.ts heldPostsOf): a tank of ours on a
+   * post every so often along each, so close that their zones overlap (GEISA SOUTH: from the border along the road,
+   * and north along the Ulster to the north bridge). */
+  held?: [number, number][][];
 }
 
 /** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then

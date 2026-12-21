@@ -73,6 +73,18 @@ for the last to leave took up to four minutes more). The controller says `called
 and, 16 s before the win, `attackOver` ("It looks like the assault is over. Well done, the border is safe."): the owner's own recordings, placeholders (manifest `placeholder`,
 generate.mjs makes them again over his). Tests: tests/frontCallOff.test.ts.
 
+## Current state (2026-12-21): GEISA SOUTH starts on the line ULSTER left
+
+The owner: "At the start of mission 3, there should be a continuous frontline line from the border, along the road to
+NW geisa, north along the ulster up to and including the north bridge." `front.held` (m3.json; frontPush.ts
+heldPostsOf): lines held from the start beyond the strip, cut like the push's road into posts under a tank's reach
+apart, a tank of ours (`h<n>`, a post's tank: stands, fights on the nearest stretch, fires at the road) on each. M3's
+two: the road from the border crossing to the strip's west end (3 posts), and from the strip's east end up the
+Ulster's west bank (45 m off the river) over the north bridge to a bridgehead on its far bank (8 posts, 241 m). The
+strip's own line now follows the road through NW Geisa (`ours.at` [300, 340, 233, 260, 357]); OBJ BORDER's outline
+moved onto it. Bots (careful, greedy, liner, caller) still win (503-507 s, was 524-600); idle still loses (318 s, was
+223). Tests: tests/geisaSouthStart.test.ts. Shots: docs/shots/m3-start/.
+
 ## Current state (2026-12-20): ULSTER's enemy line starts back from the border
 
 The owner, of ULSTER's start: "look at how several red units start across the border. They shouldn't. In mission 1 we
