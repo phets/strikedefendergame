@@ -18,6 +18,7 @@ import type { ObjectivePlan } from './frontObjective';
 import type { SourcePlan } from './frontSources';
 import type { RefillPlan } from './frontRefill';
 import type { Post, PushPlan } from './frontPush';
+import type { Wheel, WheelPlan } from './frontWheel';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
  * standing tank keeps from a road's middle and a house's wall at the start, m; a tank's fire at the line (its reach,
@@ -128,6 +129,8 @@ export interface FrontPlan {
   /** A point we keep (src/rules/frontStand.ts isKeepLost): the mission is lost once none of ours stands within
    * `radius` m of `at` and one of his does. */
   keep?: { at: [number, number]; radius: number };
+  /** One of our held lines wheeling forward against his facing it (src/rules/frontWheel.ts). */
+  wheel?: WheelPlan;
   /** The limit of advance (src/rules/frontLimit.ts): the outline of the ground our side never enters, m. A rule
    * only, never drawn. Absent: no limit. */
   limit?: [number, number][];
@@ -143,6 +146,16 @@ export interface FrontPlan {
  * every `every` s; `platoons` at a time (1 when absent), each of `tanks` tanks, one behind the other on our road, the
  * first starting `ahead` m along it (already on its way; 0 when absent). */
 export interface PlatoonPlan { first: number; every: number; tanks: number; ahead?: number; platoons?: number;
+  /** How many platoons the battle's first move is (the owner, 2026-12-21, of GEISA SOUTH: "The first few groups will be
+   * already on the road from rasdorf"): one column on the road at the start, its lead `ahead` m along; `platoons`
+   * when absent. */
+  opening?: number;
+  /** Our held lines' posts refilled (src/rules/frontRefillOurs.ts): a tank sets off from the road's start `delay` s
+   * after a post is left without one. */
+  refill?: { delay: number };
+  /** A platoon on its road beyond the strip's side keeps to the road until it reaches the strip (src/rules/frontArrive.ts
+   * joinFront): GEISA SOUTH's road from Rasdorf runs west of the strip, level with our line. */
+  keepRoad?: true;
   /** Each platoon drives its whole road (the owner, 2026-12-15: our reinforcements come out of Rasdorf, never appear
    * in the fields): it sets off from the road's start (its `entry`, in the town) `ahead` m of driving before its time,
    * so it stands `ahead` m along at the time the schedule gives and reaches the line as it would have. The opening
@@ -199,6 +212,8 @@ export interface FrontSpec extends FrontPlan, FrontRules {
   posts?: Post[];
   /** His held lines' posts (src/rules/frontStand.ts): made once at the battle's start, never from the file. */
   theirPosts?: Post[];
+  /** The wheel as the battle reads it (src/rules/frontWheel.ts wheelOf): made once at the start, never from the file. */
+  wheelNow?: Wheel;
   /** A mission in acts: its acts in order (src/rules/front.ts changeAct). Never in an act's own `spec`. */
   acts?: FrontAct[];
 }

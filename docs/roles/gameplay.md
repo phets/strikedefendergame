@@ -73,6 +73,25 @@ for the last to leave took up to four minutes more). The controller says `called
 and, 16 s before the win, `attackOver` ("It looks like the assault is over. Well done, the border is safe."): the owner's own recordings, placeholders (manifest `placeholder`,
 generate.mjs makes them again over his). Tests: tests/frontCallOff.test.ts.
 
+## Current state (2026-12-21): GEISA SOUTH's reinforcements from Rasdorf and the south-west wheel
+
+The owner: "In mission 3 it feels like there are no reinforcements for blue ... The first few groups will be already on
+the road from rasdorf and heading the the road leading to NW geisa ... More spawns from rasdorf will reinforce the
+frontline in the south and push that frontline east to the objective" (the front in the south: the south-west border
+line, his answer). Before: a platoon of 2 every 120 s from 60 s, appearing at the position in Geisa's north.
+- Platoons out of Rasdorf (`ours.entry`, `whole`): the opening (`opening: 3`) one column of 6 already on the road short
+  of the strip; then one every 90 s. `keepRoad`: beside the strip's side a platoon keeps to its road (the road from
+  Rasdorf runs level with our line west of the strip).
+- `refill` (src/rules/frontRefillOurs.ts): a held post left without a tank gets one from Rasdorf after `delay` s; it
+  leaves the road where the road passes nearest its line's start, or at our line on the strip, then drives along the
+  line to the post.
+- `front.wheel` (src/rules/frontWheel.ts): the south-west line wheels east about its first post toward `to` (OBJ
+  ULSTER), by the two lines' counts (comes on while it outnumbers his, stands and fights within his stand-off, his
+  falls back); fed by every 3rd platoon after the opening. Blue chevron trains: south from NW Geisa, east along the
+  south.
+- Bots: careful/caller 499 s, liner 503, aaFirst 552, greedy 611 (all won; 507-678 before); idle lost 264 s (same);
+  the wheel turned 1.04-1.33 of 1.38 rad. Tests: tests/geisaSouthReinforce.test.ts. Shots: docs/shots/m3-reinforce/.
+
 ## Current state (2026-12-21): GEISA SOUTH's river front, bridge assault and south-west border
 
 The owner: "also red should be along the ulster going north, on the eastern bank. Red should send reinforcements to
