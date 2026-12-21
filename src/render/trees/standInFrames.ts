@@ -23,7 +23,7 @@ export const FRAMES = 5;
 /** The angle between two frames, radians. */
 export const FRAME_STEP = Math.PI / 2 / (FRAMES - 1);
 /** The margin round a frame's tree, as a share of its side (each side). */
-export const PAD = 0.04;
+const PAD = 0.04;
 /** A frame's side over its tree's. */
 export const PADDED = 1 + 2 * PAD;
 
