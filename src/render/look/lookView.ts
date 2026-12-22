@@ -36,7 +36,7 @@ import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { storageInstances } from './storageInstances';
 import { steadyShadowKeys } from '../core/steadyCasters';
-import { attributesInSlices, boundInSlices, nextFrame, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
+import { attributesInSlices, boundInSlices, nextFrame, uploadInSlices, warmInSlices, warmShown, type Sent } from '../core/warmUp';
 import { untilDrawable, type ReadyProbe } from '../core/drawReady';
 import { disposeScene } from '../disposeScene';
 import { createFrameSlicer } from '../../game/worldBuild';
@@ -301,6 +301,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * it is asked for (the plain ground, or the full ground's far). */
   const setWarmed = async (r: Rung): Promise<void> => {
     wanted = r;
+    // (A warm-up aside in play (warmAside) waited for when it builds these very settings, stopped when it builds others.)
+    if (aside) { if (aside.key !== shaderKey(r)) aside.stop.abort(); await aside.done; }
     if (isWarming) { await waitWarmed(); return; }
     isWarming = true;
     try {
@@ -319,8 +321,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   /** Settings `r`'s shaders built a slice a frame (warmUp.ts warmShown) while the picture keeps drawing with the
    * settings it has: each slice drawn off the screen through the battle's chain with `r` on, its pipelines made by the
    * GPU's compiler in the background (createRenderPipelineAsync, as warmMore does), the settings put back in the same
-   * task. */
-  const warmLive = async (r: Rung): Promise<void> => {
+   * task. Stopped by `signal`. */
+  const warmLive = async (r: Rung, signal = new AbortController().signal): Promise<void> => {
     const cur = applied;
     if (!cur) return;
     const target = offScreenTarget(renderer), t = performance.now();
@@ -333,7 +335,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       return Promise.all(promises).catch(() => undefined);
     };
     try {
-      report[`warmLive ${r.name ?? postKey(r)}`] = await warmShown(scene, offScreenNow, new AbortController().signal, {
+      report[`warmLive ${r.name ?? postKey(r)}`] = await warmShown(scene, offScreenNow, signal, {
         enter: () => { setPost(r); applyRung(r, r.scale, -1, true); },
         leave: () => { setPost(cur.r); applyRung(cur.r, cur.scale, cur.index, true); },
       }, { overDraw: true });
@@ -360,6 +362,35 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   /** Settles once a frame of the battle with settings `r` (null: those in use) draws everything: every pipeline it lacks
    * made by the GPU's compiler and waited for (core/drawReady.ts), the picture drawn meanwhile as it was. */
   const untilWhole = (r: Rung | null, signal?: AbortSignal) => untilDrawable(probeWith(r), nextFrame, signal);
+  /** The warm-up aside in play (warmAside): the settings it builds, its stop, its end (never rejects); null when none. */
+  let aside: { key: string; stop: AbortController; done: Promise<void> } | null = null;
+  /** The settings put in (applied) whose other sun the aside last took up. */
+  let asideFor: { r: Rung } | null = null;
+  /** Settings `r`'s shaders built in the battle's pause, a slice a frame behind the picture (warmLive), nothing put in:
+   * the materials in use with the other sun, so a press of SHADOWS ONCE (in the graphics panel, which pauses) finds them
+   * built (in the strike video game; the try-out link built the start's behind its loading screen, 25.6 s of the
+   * laptop's ~60 s cold load, for a press most never make). Only paused: in play its slices' new materials held frames
+   * up to 123 ms on the 5080. Left when the settings are built already, a warm-up runs, or the world is on the table;
+   * stopped by the clock running again (built again from where three's caches stand at the next pause), a press of
+   * other settings (setWarmed), the world put on the table, or the view freed. */
+  const warmAside = (r: Rung): void => {
+    const key = shaderKey(r);
+    if (aside || isWarming || isOnTable || warmed.has(key)) return;
+    const stop = new AbortController(), t = performance.now();
+    const done = warmLive(r, stop.signal).then(() => { stages[`warmAside ${r.name ?? postKey(r)}${r.staticShadows ? ' once' : ''}`] = Math.round(performance.now() - t); }, (e: unknown) => { asideFor = null; if (!stop.signal.aborted) console.warn('warmAside', e); }).finally(() => { if (aside?.stop === stop) aside = null; });
+    aside = { key, stop, done };
+  };
+  /** The warm-up aside kept to the battle's pauses (draw: each whole frame): the settings in use with the other sun
+   * (SHADOWS ONCE the other way) begun while the clock stands, stopped as it runs again. On both paths: behind the table
+   * warmMore builds the start's first, but a START pressed before it is done leaves it. */
+  const asideIn = (isPaused: boolean) => {
+    if (!isPaused) { aside?.stop.abort(); return; }
+    // (Asked once for each settings put in: nothing made in a paused frame once they are built.)
+    if (aside || !applied || asideFor === applied) return;
+    const r = applied.r;
+    asideFor = applied;
+    warmAside({ ...r, staticShadows: !r.staticShadows });
+  };
   /** Those waiting for the settings asked for to be in. */
   const warmedWaiters: (() => void)[] = [];
   const waitWarmed = () => new Promise<void>(done => warmedWaiters.push(done));
@@ -403,6 +434,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // the cut is moved.)
       const fogged = scene as unknown as { fogNode: unknown };
       onTableCut = on ? box : null;
+      // (A warm-up aside in play stopped: the table draws the world, and the battle after it sets one again.)
+      if (on) aside?.stop.abort();
       // (The table's world lit as it always is; the beam laid over the map's cut it is laid into.)
       if (on) { projector.toDay(); if (box) projector.setCut(box, heightAt((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)); }
       if (on === isOnTable) {
@@ -531,6 +564,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const isLacking = skippedNow.size > 0;
       if (isLacking && isHeld) { stages.held = (stages.held ?? 0) + 1; void rendered.finally(() => { isInFlight = false; }); return; }
       isHeld = false;
+      asideIn(s.clock.isPaused);
       noteSkipped();
       void rendered.then(() => { fader.show(); rig.shown(); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW_FRAME_MS && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => layers.win?.renderPicture()).finally(() => { isInFlight = false; readGpu(); });
     },
@@ -551,6 +585,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     },
     crossFade(from, seconds = 0.4) { fader.start(from, seconds); },
     dispose() {
+      aside?.stop.abort();
       // Everything the look built on the GPU first, while it is all still in the scene (the layers' own dispose takes
       // their meshes out of it): the scene's every geometry, material, texture and shadow map (the ground, the woods,
       // the village, the aircraft and vehicle models, the layers), the overlay's, the post chain's targets (else each trip
@@ -735,6 +770,31 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       progress(1);
     } finally { target.dispose(); side?.free(); }
   }
+  /** The warm-up behind the try-out link's loading screen (?mission=): the start's settings only, through the battle's
+   * own chain into a target of the canvas's size (its pipelines the very ones the battle's frame asks for: drawn on the
+   * canvas, the readiness check found 2 frames' worth still to make), the pipelines made by the GPU's compiler in the
+   * background, in the start's large slices (warmUp.ts warmInSlices). The staged collapses' bakes (house, core, inside,
+   * and their shadows) built in the same slices, as warmBehind does: no longer a draw of the whole scene shown at once
+   * for them alone (16.7 s of the laptop's ~60 s cold load). The other sun's (SHADOWS ONCE) built in play
+   * (warmAside), not here (25.6 s). */
+  async function warmLink() {
+    const target = offScreenTarget(renderer), t = performance.now();
+    const offScreen = async (): Promise<Sent> => {
+      const promises: Promise<unknown>[] = [];
+      await drawOffScreen(renderer, target, promises, () => look.renderAsIs());
+      return { wait: Promise.all(promises) };
+    };
+    const staged = await look.collapses?.warmParts();
+    try {
+      applyRung(rungOf(warmFrom), rungOf(warmFrom).scale, warmFrom);
+      report[`warmRung${warmFrom}`] = await warmInSlices(scene, offScreen, signal, undefined, { isStart: true });
+      stages[`warmRung${warmFrom}`] = Math.round(performance.now() - t);
+      warmed.add(shaderKey(rungOf(warmFrom)));
+      staged?.done();
+    } finally { staged?.parts.removeFromParent(); target.dispose(); }
+    // The copy's and the fade's quads drawn once, unseen, as behind the table.
+    fader.warm();
+  }
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
   // (?rung=N holds rung N, so the warm-up starts there too: from the adapter's rung, a fast card's 0, the
   // battle at ?rung=5 built some 240 of the world's pipelines on its first frames.)
@@ -746,18 +806,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The small instanced meshes' matrices in storage buffers, before their shaders are built: storageInstances.ts.)
   report.storageInstances = storageInstances(scene) + storageInstances(look.overlay.scene);
   steadyShadowKeys(scene, keyed);
-  if (isBehind) await warmBehind(); else for (const k of [warmFrom]) {
-    // (The start's materials with the other sun too, as warmBehind does: SHADOWS ONCE's press finds them built.)
-    const other = { ...rungOf(k), staticShadows: !rungOf(k).staticShadows };
-    applyRung(other, other.scale, -1, true); await warmUp(scene, () => look.renderAsIs()); warmed.add(shaderKey(other));
-    applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.renderAsIs()); warmed.add(shaderKey(rungOf(k)));
-  }
+  if (isBehind) await warmBehind(); else await warmLink();
   settings.reapply();
   if (isBehind) { stages.warm = Math.round(performance.now() - t0); return view; }
-  // The staged collapses' bakes (loaded after the world) built now too, as warmBehind builds them: else the battle's own
-  // staged warm-up made their pipelines ~3 s into play.
-  const staged = await look.collapses?.warmParts();
-  if (staged) { try { staged.parts.visible = true; await warmUp(scene, () => look.renderAsIs()); staged.done(); } finally { staged.parts.removeFromParent(); } }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
   // GPU's side after the draws are sent, and the first frames of play waited seconds for them.
   await look.render();
